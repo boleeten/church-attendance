@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { classLong, classShort as deptClassShort, gradeName, gradesText, GRADES, GROUPS, LAST_GRADE, LOWER_GRADES } from "../config/dept";
 import { buildSeed, TEMP_PASSWORD } from "./seed";
-import { remote, remoteEnabled, toast } from "./remote";
+import { flushWrites, remote, remoteEnabled, toast, type LiveChange } from "./remote";
 import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
 import { formatPhone } from "./phone";
@@ -116,6 +116,7 @@ export async function login(loginId: string, password: string): Promise<string |
     localStorage.setItem(SESSION_KEY, userId);
     emit();
     void loadPhotosLater();
+    startLive();
     return null;
   }
   const u = data.users.find((x) => x.loginId === loginId.trim());
@@ -139,6 +140,69 @@ async function loadPhotosLater() {
   if (changed) { data = { ...data, students: [...data.students] }; emit(); }
 }
 
+// ───────── 실시간 반영 ─────────
+// 교사가 출석을 체크하면 열려 있는 다른 화면(관리자 등)에도 몇 초 안에 반영된다.
+// 화면이 꺼졌다 돌아오거나 연결이 다시 이어지면 최근 8주 기록을 다시 받아 놓친 변경을 맞춘다.
+let unlive: (() => void) | null = null;
+let hiddenAt = 0;
+const RESYNC_WEEKS = 8;
+
+function applyLive(c: LiveChange) {
+  const r = c.row;
+  if (!r?.date) return;
+  if (c.table === "student_marks" && r.student_id) {
+    const k = `${r.date}|${r.student_id}`;
+    if (c.deleted) delete data.studentMarks[k]; else if (r.mark) data.studentMarks[k] = r.mark;
+    data = { ...data, studentMarks: { ...data.studentMarks } };
+  } else if (c.table === "teacher_marks" && r.teacher_id) {
+    const k = `${r.date}|${r.teacher_id}`;
+    if (c.deleted) delete data.teacherMarks[k]; else if (r.mark) data.teacherMarks[k] = r.mark;
+    data = { ...data, teacherMarks: { ...data.teacherMarks } };
+  } else if (c.table === "sessions" && r.target) {
+    const k = `${r.date}|${r.target}`;
+    if (c.deleted) delete data.sessions[k];
+    else data.sessions[k] = { completed: Boolean(r.completed), savedAt: r.saved_at ?? now(), savedBy: r.saved_by ?? "" };
+    data = { ...data, sessions: { ...data.sessions } };
+  } else return;
+  emit();
+}
+
+async function resync() {
+  if (!userId) return;
+  await flushWrites(); // 내가 보낸 저장이 끝난 뒤에 받아야 방금 체크한 것이 되돌아가지 않는다
+  const from = new Date(Date.now() - RESYNC_WEEKS * 7 * 86400000).toISOString().slice(0, 10);
+  try {
+    const { s, t, ss } = await remote.recentMarks(from);
+    const keep = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => k.slice(0, 10) < from));
+    data = {
+      ...data,
+      studentMarks: { ...keep(data.studentMarks), ...Object.fromEntries(s.map((m) => [`${m.date}|${m.studentId}`, m.mark])) },
+      teacherMarks: { ...keep(data.teacherMarks), ...Object.fromEntries(t.map((m) => [`${m.date}|${m.teacherId}`, m.mark])) },
+      sessions: { ...keep(data.sessions), ...Object.fromEntries(ss.map((x) => [`${x.date}|${x.target}`, { completed: x.completed, savedAt: x.savedAt, savedBy: x.savedBy }])) },
+    };
+    emit();
+  } catch {
+    /* 다음 기회에 다시 맞춘다 */
+  }
+}
+
+const onVisible = () => {
+  if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 15000) void resync();
+  hiddenAt = 0;
+};
+
+function startLive() {
+  if (!remoteEnabled || unlive) return;
+  unlive = remote.live(applyLive, () => void resync());
+  document.addEventListener("visibilitychange", onVisible);
+}
+function stopLive() {
+  unlive?.();
+  unlive = null;
+  document.removeEventListener("visibilitychange", onVisible);
+}
+
 /** Supabase 모드에서 새로고침 후 세션 복구 */
 export async function restoreSession(): Promise<void> {
   if (!remoteEnabled) return;
@@ -147,6 +211,7 @@ export async function restoreSession(): Promise<void> {
     data = pruneNotifications(res.data);
     userId = res.userId;
     void loadPhotosLater();
+    startLive();
   } else {
     userId = null;
     localStorage.removeItem(SESSION_KEY);
@@ -157,6 +222,7 @@ export async function restoreSession(): Promise<void> {
 export function logout() {
   userId = null;
   localStorage.removeItem(SESSION_KEY);
+  stopLive();
   if (remoteEnabled) void remote.signOut();
   emit();
 }

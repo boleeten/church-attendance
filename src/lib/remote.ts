@@ -129,6 +129,10 @@ function queue(table: string, run: () => Res) {
 /** 대기 중인 서버 쓰기가 모두 끝날 때까지 기다린다 */
 export const flushWrites = () => writes;
 
+type MarkRow = { date: string; student_id?: string; teacher_id?: string; target?: string; mark?: Mark; completed?: boolean; saved_at?: string; saved_by?: string };
+export type LiveChange = { table: "student_marks" | "teacher_marks" | "sessions"; deleted: boolean; row: MarkRow };
+const LIVE_TABLES = ["student_marks", "teacher_marks", "sessions"] as const;
+
 export const remote = {
   upsert(table: string, row: object) {
     if (!sb) return;
@@ -209,6 +213,36 @@ export const remote = {
     } catch {
       return {};
     }
+  },
+  /**
+   * 출석 체크·출석부 완료를 실시간으로 받는다 (다른 사람이 바꾼 것이 새로고침 없이 보이게).
+   * onResync: 연결이 끊겼다가 다시 이어지면 부른다 (그사이 놓친 변경을 다시 받기 위해)
+   */
+  live(onChange: (c: LiveChange) => void, onResync: () => void): () => void {
+    if (!sb) return () => undefined;
+    let ready = false;
+    const ch = sb.channel("attendance-live");
+    for (const table of LIVE_TABLES)
+      ch.on("postgres_changes", { event: "*", schema: "public", table }, (p) => {
+        const deleted = p.eventType === "DELETE";
+        onChange({ table, deleted, row: (deleted ? p.old : p.new) as MarkRow });
+      });
+    ch.subscribe((status) => {
+      if (status !== "SUBSCRIBED") return;
+      if (ready) onResync();
+      ready = true;
+    });
+    return () => { void sb!.removeChannel(ch); };
+  },
+  /** 최근 출석 기록만 다시 받는다 (앱으로 돌아왔을 때 맞추기용) */
+  async recentMarks(fromDate: string) {
+    const since: [string, string] = ["date", fromDate];
+    const [s, t, ss] = await Promise.all([
+      fetchAll<{ date: string; studentId: string; mark: Mark }>("student_marks", { since }),
+      fetchAll<{ date: string; teacherId: string; mark: Mark }>("teacher_marks", { since }),
+      fetchAll<{ date: string; target: string; completed: boolean; savedAt: string; savedBy: string }>("sessions", { since }),
+    ]);
+    return { s, t, ss };
   },
   async restore(): Promise<{ userId: string; data: Data } | null> {
     const { data } = await sb!.auth.getSession();
