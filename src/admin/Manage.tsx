@@ -479,12 +479,14 @@ export function Students() {
   const fmtAt = (iso?: string | null) => (iso ? iso.slice(0, 10) : "");
   /** 선택한 학생의 명부 + 지금까지의 심방노트 전체 (졸업 전 보관용). 노트 1건이 1줄, 노트가 없으면 학생 1줄 */
   const exportWithNotes = () => {
+    // 일반 관리자는 심방 답변을 볼 수 없다 (답변 칸은 비워 둔다)
+    const canSeeReply = !!me?.roles.includes("super");
     const picked = d.students.filter((s) => sel.has(s.id)).map((s) => ({ s, c: classOf(d, s) })).sort((a, b) => (a.c && b.c ? d.classes.indexOf(a.c) - d.classes.indexOf(b.c) : 0) || a.s.name.localeCompare(b.s.name, "ko"));
     const uname = (id?: string | null) => d.users.find((u) => u.id === id)?.name ?? "";
     const lines = picked.flatMap(({ s, c }) => {
       const info = [s.name, s.gender ?? "", fmtBirth(s.birthDate), c ? `${c.group}부` : "", c ? c.grade || "새친구반" : "", c && c.grade ? c.no : "", homeroomName(d, s.classId), s.phone, s.guardianPhone, s.guardianRel, s.status, pctText(personRate(d.studentMarks, s.id, dates).rate)];
       const notes = d.notes.filter((n) => n.studentId === s.id).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
-      return notes.length ? notes.map((n) => [...info, notes.length, n.date, n.reason ?? "", n.content, uname(n.authorId), threadText(d, n), (() => { const r = lastPastorReply(d, n); return r ? uname(r.authorId) : ""; })(), (() => { const r = lastPastorReply(d, n); return r ? fmtAt(r.createdAt) : ""; })()]) : [[...info, 0, "", "", "", "", "", "", ""]];
+      return notes.length ? notes.map((n) => [...info, notes.length, n.date, n.reason ?? "", n.content, uname(n.authorId), canSeeReply ? threadText(d, n) : "", (() => { const r = canSeeReply ? lastPastorReply(d, n) : undefined; return r ? uname(r.authorId) : ""; })(), (() => { const r = canSeeReply ? lastPastorReply(d, n) : undefined; return r ? fmtAt(r.createdAt) : ""; })()]) : [[...info, 0, "", "", "", "", "", "", ""]];
     });
     download(`학생_심방노트_${date}.csv`, toCSV([["이름", "성별", "생년월일", "그룹", "학년", "반", "담임교사", "학생 연락처", "보호자 연락처", "보호자 관계", "상태", "출석률", "심방노트 수", "심방 주일", "결석 사유", "심방노트 내용", "작성 교사", "심방 답변·답글 (대화 순서대로)", "마지막 답변자", "마지막 답변일"], ...lines]));
     toast(`${picked.length}명의 명부와 심방노트를 내려받았습니다.`);

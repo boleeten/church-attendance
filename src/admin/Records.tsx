@@ -266,7 +266,8 @@ export function Notes() {
     .map((n) => ({ n, ...info(n) }))
     .filter(({ n, s, c }) => (!q.trim() || s?.name.includes(q.trim())) && (!group || String(c?.group) === group) && (!classId || c?.id === classId) && (!reason || (reason === "없음" ? !n.reason : n.reason === reason)) && (!author || n.authorId === author) && (!replied || noteStatus(d, n) === replied) && n.date >= from && n.date <= to);
   const authors = [...new Set(d.notes.map((n) => n.authorId))].map((id) => d.users.find((u) => u.id === id)).filter(Boolean) as User[];
-  const exportCsv = () => download(`심방노트_${from}_${to}.csv`, toCSV([["주일", "학생", "반", "결석 사유", "내용", "작성자", "작성 시각", "답변·답글 (대화 순서대로)", "마지막 답변자", "마지막 답변 시각"], ...rows.map(({ n, s, c, by }) => [n.date, s?.name, c ? classLabel(c) : "", n.reason ?? "", n.content, by, fmtStamp(n.createdAt), threadText(d, n), (() => { const r = lastPastorReply(d, n); return r ? authorLabel(d, r.authorId) : ""; })(), (() => { const r = lastPastorReply(d, n); return r ? fmtStamp(r.createdAt) : ""; })()])]));
+  // 일반 관리자는 심방 답변을 볼 수 없으므로 답변 칸을 빼고 내려받는다
+  const exportCsv = () => download(`심방노트_${from}_${to}.csv`, toCSV([["주일", "학생", "반", "결석 사유", "내용", "작성자", "작성 시각", ...(canReply ? ["답변·답글 (대화 순서대로)", "마지막 답변자", "마지막 답변 시각"] : [])], ...rows.map(({ n, s, c, by }) => [n.date, s?.name, c ? classLabel(c) : "", n.reason ?? "", n.content, by, fmtStamp(n.createdAt), ...(canReply ? [threadText(d, n), (() => { const r = lastPastorReply(d, n); return r ? authorLabel(d, r.authorId) : ""; })(), (() => { const r = lastPastorReply(d, n); return r ? fmtStamp(r.createdAt) : ""; })()] : [])])]));
   return (
     <Page title="심방노트 관리" sub="결석 사유와 심방 이력을 검색·조회합니다">
       <section className="panel filter-panel">
@@ -277,14 +278,14 @@ export function Notes() {
           <SelectBox label="반" value={classId} onChange={setClassId}><option value="">반: 전체</option>{d.classes.filter((c) => !group || String(c.group) === group).map((c) => <option key={c.id} value={c.id}>반: {classLabel(c)}</option>)}</SelectBox>
           <SelectBox label="결석 사유" value={reason} onChange={setReason}><option value="">결석 사유: 전체</option>{REASONS.map((r) => <option key={r} value={r}>결석 사유: {r}</option>)}<option value="없음">결석 사유: 없음 (일반 노트)</option></SelectBox>
           <SelectBox label="작성자" value={author} onChange={setAuthor}><option value="">작성자: 전체</option>{authors.map((u) => <option key={u.id} value={u.id}>작성자: {u.name}</option>)}</SelectBox>
-          <SelectBox label="답변" value={replied} onChange={setReplied}><option value="">답변: 전체</option><option value="wait">답변: 대기 ({waiting})</option><option value="new">답변: 새 답글 ({fresh})</option><option value="done">답변: 완료</option></SelectBox>
+          {canReply && <SelectBox label="답변" value={replied} onChange={setReplied}><option value="">답변: 전체</option><option value="wait">답변: 대기 ({waiting})</option><option value="new">답변: 새 답글 ({fresh})</option><option value="done">답변: 완료</option></SelectBox>}
         </div>
       </section>
       <section className="panel">
         <div className="row between"><h2>심방노트 {rows.length}건</h2><Button variant="outline" size="s" onClick={exportCsv}><Icon name="download" size={14} />Excel 다운로드</Button></div>
         <div className="tablewrap">
           <table className="tbl">
-            <thead><tr><th>주일</th><th>학생</th><th>결석 사유</th><th>내용</th><th>작성자</th><th>작성 시각</th><th>답변</th><th /></tr></thead>
+            <thead><tr><th>주일</th><th>학생</th><th>결석 사유</th><th>내용</th><th>작성자</th><th>작성 시각</th>{canReply && <th>답변</th>}<th /></tr></thead>
             <tbody>
               {rows.map(({ n, s, c, by }) => (
                 <tr key={n.id}>
@@ -293,7 +294,7 @@ export function Notes() {
                   <td>{n.reason ? <Badge tone="error">{n.reason}</Badge> : <span className="muted">-</span>}</td>
                   <td className="wraptext">{n.content || "(내용 없음)"}</td>
                   <td>{by}</td><td className="muted num">{fmtStamp(n.createdAt)}</td>
-                  <td>{(() => { const st = noteStatus(d, n); return st === "new" ? <Badge tone="error">새 답글</Badge> : st === "done" ? <Badge tone="info">답변 완료</Badge> : <Badge>대기</Badge>; })()}</td>
+                  {canReply && <td>{(() => { const st = noteStatus(d, n); return st === "new" ? <Badge tone="error">새 답글</Badge> : st === "done" ? <Badge tone="info">답변 완료</Badge> : <Badge>대기</Badge>; })()}</td>}
                   <td>
                     <span className="row g6">
                       {(() => {
@@ -400,7 +401,7 @@ function NoteReplyModal({ note, info, canReply, onClose }: { note: VisitNote; in
       <div className="row g12"><PhotoAvatar name={s?.name ?? "?"} photo={s?.photo} /><div className="col g2 grow"><strong className="t-lg b">{s?.name}</strong><span className="muted">{c ? classLabel(c) : ""} · {fmtDot(note.date)}</span></div>{note.reason && <Badge tone="error">{note.reason}</Badge>}</div>
       <p className="card pad" style={{ lineHeight: 1.6, background: "var(--canvas)" }}>{note.content || "(내용 없음)"}</p>
       <span className="t-xs muted">{by} · {fmtStamp(note.createdAt)}</span>
-      <NoteThread note={note} />
+      {canReply && <NoteThread note={note} />}
       {canReply ? (
         <div className="col g8">
           <label className="sb" htmlFor="reply-text">{st === "wait" ? "심방 답변" : "이어서 답변"}</label>
@@ -409,7 +410,7 @@ function NoteReplyModal({ note, info, canReply, onClose }: { note: VisitNote; in
           {!remoteEnabled && <Note icon="info">데모 모드에서는 데이터가 이 브라우저에만 저장됩니다.</Note>}
         </div>
       ) : (
-        st === "wait" && <Note icon="lock">아직 답변이 없습니다. 심방 답변은 최고 관리자만 작성할 수 있습니다.</Note>
+        <Note icon="lock">심방 답변은 최고 관리자만 보고 작성할 수 있습니다.</Note>
       )}
     </Modal>
   );

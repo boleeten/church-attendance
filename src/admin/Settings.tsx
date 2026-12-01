@@ -60,6 +60,7 @@ function SheetFileField({ label, desc, value, onSave }: { label: string; desc: s
 
 export function Sheets() {
   const d = useData();
+  const me = useMe()!;
   const s = d.settings;
   const y = s.year;
   const [busy, setBusy] = useState(false);
@@ -75,7 +76,9 @@ export function Sheets() {
     if (!ready) return toast(!sa?.configured ? "서버에 Google 서비스 계정 키가 아직 설정되지 않았습니다." : "먼저 동기화할 구글 시트를 지정해 주세요.", "error");
     setBusy(true);
     const jobs: [string, SheetDef[]][] = [["shared", SHARED]];
-    if (s.sheetPrivateId) jobs.push(["private", PRIVATE]);
+    // 일반 관리자는 심방 답변을 받지 못하므로, 심방노트 시트를 빈 답변으로 덮어쓰지 않게 뺀다
+    const isSuper = me.roles.includes("super");
+    if (s.sheetPrivateId) jobs.push(["private", isSuper ? PRIVATE : PRIVATE.filter((x) => x.name !== "심방노트")]);
     let err: string | null = null;
     for (const [target, defs] of jobs) {
       const r = await remote.api<{ ok: boolean }>("sheets-sync", "POST", { target, sheets: payload(defs) });
@@ -227,9 +230,12 @@ export function YearSettings() {
   const sixth = pendingGraduates().length;
   const LAST = gradeName(LAST_GRADE);
   const LOWER = gradesText(LOWER_GRADES);
-  const types = [...new Set(d.audits.map((a) => a.type))];
+  const meU = useMe()!;
+  // 일반 관리자에게는 심방 답변 관련 이력을 보이지 않는다 (DB 권한에서도 막음)
+  const audits = meU.roles.includes("super") ? d.audits : d.audits.filter((a) => !a.type.startsWith("심방"));
+  const types = [...new Set(audits.map((a) => a.type))];
   const name = (id: string) => d.users.find((u) => u.id === id)?.name ?? "시스템";
-  const logs = d.audits.filter((a) => (!type || a.type === type) && (!q.trim() || a.target.includes(q.trim()) || name(a.actorId).includes(q.trim()))).slice(0, 100);
+  const logs = audits.filter((a) => (!type || a.type === type) && (!q.trim() || a.target.includes(q.trim()) || name(a.actorId).includes(q.trim()))).slice(0, 100);
   const action = (icon: string, title: string, desc: string, btn: React.ReactNode) => (
     <div className="class-card"><span className="kpi" style={{ padding: 0, boxShadow: "none" }}><span className="ico"><Icon name={icon} size={18} /></span></span><strong className="b">{title}</strong><span className="t-xs muted grow" style={{ lineHeight: 1.4 }}>{desc}</span>{btn}</div>
   );
