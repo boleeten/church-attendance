@@ -12,8 +12,20 @@ export const BUILD_TIME = (() => {
 /** 내 정보의 '업데이트 확인' 버튼: 새 버전이 있으면 바로 새로고침, 없으면 false */
 export async function checkAndReload(): Promise<boolean> {
   if (!(await hasNewVersion())) return false;
-  window.location.reload();
+  freshReload();
   return true;
+}
+
+/** 캐시된 예전 화면이 다시 뜨지 않도록 주소에 임시 값을 붙여 새로 받는다 (불러온 뒤 지운다) */
+function freshReload() {
+  const u = new URL(window.location.href);
+  u.searchParams.set("_v", String(Date.now()));
+  window.location.replace(u.toString());
+}
+if (typeof window !== "undefined" && new URL(window.location.href).searchParams.has("_v")) {
+  const u = new URL(window.location.href);
+  u.searchParams.delete("_v");
+  window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
 }
 
 async function hasNewVersion(): Promise<boolean> {
@@ -22,7 +34,11 @@ async function hasNewVersion(): Promise<boolean> {
     const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" });
     if (!r.ok) return false;
     const { build } = (await r.json()) as { build?: string };
-    return !!build && build !== __BUILD_ID__;
+    // 서버 빌드가 지금 빌드보다 '나중'일 때만 새 버전이다.
+    // (CDN 이 잠시 예전 version.json 을 주거나 이전 배포로 되돌린 경우에는 띄우지 않는다)
+    const server = Date.parse(build ?? "");
+    const mine = Date.parse(__BUILD_ID__);
+    return !isNaN(server) && !isNaN(mine) && server > mine;
   } catch {
     return false; // 오프라인 등
   }
@@ -57,7 +73,7 @@ export function UpdateBanner() {
   return (
     <div className="update-bar" role="status">
       <span>새 버전이 있습니다.</span>
-      <button type="button" onClick={() => window.location.reload()}>새로고침</button>
+      <button type="button" onClick={freshReload}>새로고침</button>
     </div>
   );
 }
