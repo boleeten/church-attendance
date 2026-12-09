@@ -17,6 +17,7 @@ import { noteStatus } from "../lib/notes";
 import { NoteThread } from "../ui/NoteThread";
 import { BUILD_TIME, checkAndReload } from "../lib/update";
 import { DateDial } from "../ui/DateDial";
+import { InstallGuide } from "../ui/InstallGuide";
 import { AppBar, ClassPicker, currentTeacherGroup, HEAD_TABS, isAdmin, Phone, setTeacherGroup, TEACHER_TABS, teacherGroups, useMyClass } from "./Shell";
 
 function Bell({ base }: { base: string }) {
@@ -475,7 +476,7 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
   const d = useData();
   const u = useMe()!;
   const nav = useNavigate();
-  const [sheet, setSheet] = useState<"pw" | "install" | null>(null);
+  const [sheet, setSheet] = useState<"pw" | null>(null);
   const perm = pushPermission();
   const pushOn = u.pushAllowed && perm === "granted";
   const askPush = async () => {
@@ -529,9 +530,9 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
           <button type="button" className="menu-row" onClick={() => setSheet("pw")}><Icon name="lock" /><span className="grow sb">비밀번호 변경</span><Icon name="right" size={16} /></button>
           <button type="button" className="menu-row" onClick={askPush}><Icon name="bell" /><span className="grow sb">푸시 알림</span><Badge tone={pushOn ? "success" : "neutral"}>{pushOn ? "허용됨" : "미허용"}</Badge></button>
           {pushOn && <button type="button" className="menu-row" onClick={testPush}><Icon name="check" /><span className="grow sb">테스트 알림 받아 보기</span><Icon name="right" size={16} /></button>}
-          <button type="button" className="menu-row" onClick={() => setSheet("install")}><Icon name="download" /><span className="grow sb">홈 화면에 앱 설치</span><Icon name="right" size={16} /></button>
           <button type="button" className="menu-row" onClick={async () => { if (!(await checkAndReload())) toast("최신 버전입니다."); }}><Icon name="info" /><span className="grow sb" style={{ textAlign: "left" }}>앱 버전</span><span className="muted">{BUILD_TIME}</span><span className="sb c-primary t-sm">업데이트 확인</span></button>
         </div>
+        <InstallGuide />
         <Note icon="bell">매주 일요일 오후 3시, 출석이 완료되지 않으면 알림을 보내드립니다. 아이폰은 홈 화면에 설치한 앱에서 알림을 허용해야 합니다.</Note>
         <Button variant="danger" size="l" block onClick={() => { logout(); nav("/login", { replace: true }); }}>로그아웃</Button>
       </div>
@@ -539,17 +540,6 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
         <Sheet onClose={() => setSheet(null)}>
           <h2 className="t-lg b">비밀번호 변경</h2>
           <PasswordForm onDone={() => setSheet(null)} />
-        </Sheet>
-      )}
-      {sheet === "install" && (
-        <Sheet onClose={() => setSheet(null)}>
-          <h2 className="t-lg b">홈 화면에 앱 설치</h2>
-          <ol className="col g10" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.5 }}>
-            <li><b>아이폰(Safari)</b>: 아래 공유 버튼 → "홈 화면에 추가"를 누릅니다.</li>
-            <li><b>안드로이드(Chrome)</b>: 오른쪽 위 메뉴 → "홈 화면에 추가" 또는 "앱 설치"를 누릅니다.</li>
-            <li>홈 화면의 아이콘으로 앱을 연 뒤, 이 화면에서 푸시 알림을 허용해 주세요.</li>
-          </ol>
-          <Button size="l" block onClick={() => setSheet(null)}>확인</Button>
         </Sheet>
       )}
     </Phone>

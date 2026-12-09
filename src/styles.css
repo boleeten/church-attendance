@@ -651,3 +651,10 @@ table.tbl { width: 100%; border-collapse: collapse; }
   -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
 }
 .date-dial-item:disabled { pointer-events: none; } /* 미래 주일: 보이기만 (끌기는 다이얼 전체가 받음) */
+
+/* ── 내 정보 · 홈 화면에 앱 설치 안내 ── */
+.install-icon { flex: none; border-radius: 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); }
+.install-steps { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.install-steps li { position: relative; padding-left: 34px; font-size: 15px; line-height: 1.55; counter-increment: step; }
+.install-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 13px; font-weight: 700; line-height: 24px; text-align: center; }
+.install-notes { margin: 0; padding: 12px 0 0 18px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.6; color: var(--muted); }

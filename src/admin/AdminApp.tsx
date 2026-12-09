@@ -12,6 +12,7 @@ import { Avatar, Badge, Button, Icon, Modal, Note } from "../ui";
 import { PasswordForm } from "../mobile/Auth";
 import { useEdgeSwipe } from "./useEdgeSwipe";
 import { Classes, Dashboard, Students, Teachers } from "./Manage";
+import { InstallGuide } from "../ui/InstallGuide";
 import { Notes, StudentAttendance, TeacherAttendance } from "./Records";
 import { Messages } from "./Messages";
 import { Accounts, NotifySettings, Sheets, YearSettings } from "./Settings";
@@ -175,7 +176,6 @@ function WeekPicker({ date, setDate, variant = "header" }: { date: string; setDa
 function AdminMyInfo({ onClose, onPassword }: { onClose: () => void; onPassword: () => void }) {
   const u = useMe()!;
   const [, refresh] = useState(0);
-  const [install, setInstall] = useState(false);
   const perm = pushPermission();
   const pushOn = Boolean(u.pushAllowed) && perm === "granted";
   const askPush = async () => {
@@ -204,16 +204,9 @@ function AdminMyInfo({ onClose, onPassword }: { onClose: () => void; onPassword:
           <button type="button" className="menu-row" onClick={onPassword}><Icon name="lock" /><span className="grow sb">비밀번호 변경</span><Icon name="right" size={16} /></button>
           <button type="button" className="menu-row" onClick={askPush}><Icon name="bell" /><span className="grow sb">푸시 알림</span><Badge tone={pushOn ? "success" : "neutral"}>{pushOn ? "허용됨" : "미허용"}</Badge></button>
           {pushOn && <button type="button" className="menu-row" onClick={testPush}><Icon name="check" /><span className="grow sb">테스트 알림 받아 보기</span><Icon name="right" size={16} /></button>}
-          <button type="button" className="menu-row" onClick={() => setInstall(!install)} aria-expanded={install}><Icon name="download" /><span className="grow sb">홈 화면에 앱 설치</span><Icon name={install ? "down" : "right"} size={16} /></button>
-          {install && (
-            <ol className="col g8 t-sm" style={{ margin: 0, padding: "0 16px 16px 40px", lineHeight: 1.5 }}>
-              <li><b>아이폰(Safari)</b>: 아래 공유 버튼 → "홈 화면에 추가"</li>
-              <li><b>안드로이드(Chrome)</b>: 오른쪽 위 ⋮ 메뉴 → "홈 화면에 추가" 또는 "앱 설치"</li>
-              <li>홈 화면의 아이콘으로 앱을 연 뒤, 여기서 푸시 알림을 허용해 주세요.</li>
-            </ol>
-          )}
           <div className="menu-row"><Icon name="info" /><span className="grow sb">앱 버전</span><span className="muted">1.0.0</span></div>
         </div>
+        <InstallGuide />
         <Note icon="bell">알림을 허용하면 이 기기로 <b>교사가 새 심방노트를 쓸 때</b>와 <b>주일 오후 출석 미완료 현황</b>을 받습니다.{isIOS() && !isStandalone() ? " 아이폰은 홈 화면에 설치한 앱에서 알림을 허용해야 합니다." : ""}</Note>
         <Button variant="outline" block onClick={onClose}>닫기</Button>
       </div>
