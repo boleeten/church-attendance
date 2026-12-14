@@ -47,6 +47,29 @@ export async function fitImage(file: File, maxBytes = IMAGE_MAX_BYTES): Promise<
   return `${file.name}: 500KB 이하로 줄이지 못했습니다. 더 작은 사진을 올려 주세요.`;
 }
 
+// 팝업용 작은 사진: 팝업은 휴대폰 화면 너비로만 보이니 가로 860px(세로 최대 1800px)로 줄여 따로 저장한다.
+// 상세 화면에서는 원본을 쓴다. 줄여도 원본보다 작아지지 않으면 만들지 않는다(null).
+const THUMB_W = 860;
+const THUMB_H = 1800;
+export async function makeThumb(file: Blob): Promise<Blob | null> {
+  let img: HTMLImageElement;
+  try {
+    img = await loadImage(file);
+  } catch {
+    return null;
+  }
+  const k = Math.min(1, THUMB_W / img.naturalWidth, THUMB_H / img.naturalHeight);
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(img.naturalWidth * k));
+  c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0, c.width, c.height);
+  const b = await toBlob(c, 0.75);
+  return b && b.size < file.size * 0.8 ? b : null;
+}
+
 export const blobToDataUrl = (b: Blob) =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader();

@@ -1,6 +1,8 @@
 // Supabase 연동. 환경 변수가 없으면 모든 함수가 아무 일도 하지 않고, 앱은 데모 모드로 동작한다.
 // 로그인 아이디는 Supabase Auth의 이메일 `${아이디}@attendance.local` 로 매핑한다.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { makeThumb } from "./image";
+import { thumbPath } from "./thumb";
 import { defaultSettings } from "./seed";
 import type { Data, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
 
@@ -302,17 +304,21 @@ export const remote = {
       const path = `${messageId}/${i + 1}.${ext}`;
       const { error } = await sb.storage.from(MSG_BUCKET).upload(path, f, { contentType: f.type, upsert: false });
       if (error) {
-        if (paths.length) await sb.storage.from(MSG_BUCKET).remove(paths);
+        if (paths.length) await sb.storage.from(MSG_BUCKET).remove([...paths, ...paths.map(thumbPath)]);
         return `사진 업로드 실패: ${error.message}`;
       }
       paths.push(path);
+      // 팝업용 작은 사진도 함께 올린다. 실패해도 팝업이 원본을 쓰면 되니 메세지는 그대로 보낸다.
+      const t = await makeThumb(f);
+      if (t) await sb.storage.from(MSG_BUCKET).upload(thumbPath(path), t, { contentType: "image/jpeg", upsert: false });
     }
     return paths;
   },
   /** 저장소에서 사진 파일을 완전히 지운다 */
   async removeMessageImages(paths: string[]): Promise<string | null> {
     if (!sb || !paths.length) return null;
-    const { error } = await sb.storage.from(MSG_BUCKET).remove(paths);
+    // 팝업용 작은 사진도 같이 지운다 (없는 파일은 그냥 넘어간다)
+    const { error } = await sb.storage.from(MSG_BUCKET).remove([...paths, ...paths.map(thumbPath)]);
     return error ? error.message : null;
   },
   /** 비공개 사진을 잠시(1시간) 볼 수 있는 주소로 바꾼다 */

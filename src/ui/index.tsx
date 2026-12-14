@@ -45,6 +45,7 @@ const PATHS: Record<string, string> = {
   image: "M4.500 5h15a.5.5 0 0 1 .5.5v13a.5.5 0 0 1-.5.5h-15a.5.5 0 0 1-.5-.5v-13a.5.5 0 0 1 .5-.5zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01",
   link: "M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1",
   badge: "M5 4h14v16H5zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 17c.7-1.700 2.200-2.500 4-2.500s3.300.8 4 2.500",
+  pause: "M9 5v14M15 5v14",
 };
 
 export function Icon({ name, size = 20, stroke = 1.8 }: { name: string; size?: number; stroke?: number }) {
@@ -167,7 +168,28 @@ export function Note({ children, icon = "info", warm }: { children: ReactNode; i
 }
 
 // ── 시트·모달 ──
-function useEscape(onClose: () => void) {
+// 레이어(시트·모달)가 열려 있는 동안 뒤 화면이 손가락 스크롤에 끌려 움직이지 않게 고정한다.
+// iOS 사파리는 body overflow:hidden 만으로는 막히지 않아 body 를 현재 위치에 position:fixed 로 붙였다가 닫을 때 되돌린다.
+// 레이어가 겹쳐 열려도 마지막 레이어가 닫힐 때 한 번만 푼다.
+let scrollLocks = 0;
+let lockedY = 0;
+export function useScrollLock() {
+  useEffect(() => {
+    const b = document.body;
+    if (scrollLocks++ === 0) {
+      lockedY = window.scrollY;
+      Object.assign(b.style, { position: "fixed", top: `-${lockedY}px`, left: "0", right: "0", width: "100%", overflow: "hidden" });
+    }
+    return () => {
+      if (--scrollLocks === 0) {
+        Object.assign(b.style, { position: "", top: "", left: "", right: "", width: "", overflow: "" });
+        window.scrollTo(0, lockedY);
+      }
+    };
+  }, []);
+}
+
+export function useEscape(onClose: () => void) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
@@ -175,11 +197,12 @@ function useEscape(onClose: () => void) {
   }, [onClose]);
 }
 
-export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function Sheet({ onClose, children, className }: { onClose: () => void; children: ReactNode; className?: string }) {
   useEscape(onClose);
+  useScrollLock();
   return (
     <div className="backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className={`sheet ${className ?? ""}`} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <span className="grab" />
         {children}
       </div>
@@ -189,6 +212,7 @@ export function Sheet({ onClose, children }: { onClose: () => void; children: Re
 
 export function Modal({ title, onClose, children, wide, footer }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
   useEscape(onClose);
+  useScrollLock();
   return (
     <div className="backdrop mid" onClick={onClose}>
       <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>

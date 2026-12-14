@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { remote, remoteEnabled } from "./remote";
+import { thumbPath } from "./thumb";
 import type { Data, MessageReceipt, TeacherMessage } from "./types";
 
 export type InboxItem = TeacherMessage & { readAt: string | null };
@@ -14,25 +15,42 @@ export const receiptsOf = (d: Data, messageId: string): MessageReceipt[] => (d.r
 
 /** 비공개 저장소의 사진 경로를 화면에 띄울 수 있는 주소로 바꾼다. 데모(data URL)는 그대로 쓴다 */
 const urlCache = new Map<string, { url: string; until: number }>();
-export function useImageUrls(paths: string[]): Record<string, string> {
-  const key = paths.join("|");
+/**
+ * thumb 가 true 면 팝업용 작은 사진 주소를 준다(결과의 키는 원본 경로).
+ * 작은 사진이 없는 예전 사진은 원본 주소를 준다.
+ */
+export function useImageUrls(paths: string[], thumb = false): Record<string, string> {
+  const key = (thumb ? "t:" : "") + paths.join("|");
   const [urls, setUrls] = useState<Record<string, string>>({});
   useEffect(() => {
     let alive = true;
     const out: Record<string, string> = {};
     const need: string[] = [];
     for (const p of paths) {
-      const c = urlCache.get(p);
+      const c = urlCache.get(thumb ? `t:${p}` : p);
       if (!remoteEnabled || p.startsWith("data:") || /^https?:/.test(p)) out[p] = p;
       else if (c && c.until > Date.now()) out[p] = c.url;
       else need.push(p);
     }
     setUrls(out);
-    if (need.length)
-      void remote.messageImageUrls(need).then((got) => {
-        for (const [p, u] of Object.entries(got)) urlCache.set(p, { url: u, until: Date.now() + 50 * 60 * 1000 });
-        if (alive) setUrls((x) => ({ ...x, ...got }));
-      });
+    const keep = (got: Record<string, string>, prefix: string) => {
+      for (const [p, u] of Object.entries(got)) urlCache.set(prefix + p, { url: u, until: Date.now() + 50 * 60 * 1000 });
+      if (alive) setUrls((x) => ({ ...x, ...got }));
+    };
+    if (need.length && !thumb) void remote.messageImageUrls(need).then((got) => keep(got, ""));
+    else if (need.length)
+      void (async () => {
+        const got = await remote.messageImageUrls(need.map(thumbPath));
+        const out: Record<string, string> = {};
+        const missing: string[] = [];
+        for (const p of need) {
+          const u = got[thumbPath(p)];
+          if (u) out[p] = u;
+          else missing.push(p);
+        }
+        if (missing.length) Object.assign(out, await remote.messageImageUrls(missing));
+        keep(out, "t:");
+      })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
