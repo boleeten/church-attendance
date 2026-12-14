@@ -404,12 +404,13 @@ function LoopTrack({ i, n, className, children }: { i: number; n: number; classN
     });
   }, [i, n]);
   const settle = () => {
+    if (n < 2) return; // 한 장뿐이면 앞뒤 복사본이 없으니 옮길 것이 없다 (옮기면 사진이 화면 밖으로 밀려 하얗게 보인다)
     if (pos === 0) { setAnim(false); setPos(n); }
     else if (pos === n + 1) { setAnim(false); setPos(1); }
   };
   // transitionend 가 안 오는 경우(탭 전환 등)를 대비해 시간으로도 정리한다
   useEffect(() => {
-    if (pos !== 0 && pos !== n + 1) return;
+    if (n < 2 || (pos !== 0 && pos !== n + 1)) return;
     const t = window.setTimeout(settle, 400);
     return () => window.clearTimeout(t);
   });
