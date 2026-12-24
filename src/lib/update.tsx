@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 declare const __BUILD_ID__: string;
+declare const __SRC_HASH__: string;
 
 /** 서버의 /version.json 이 지금 실행 중인 빌드와 다르면 true (개발 서버에서는 늘 false) */
 /** 지금 실행 중인 앱 빌드 시각 (내 정보 화면 표시용) */
@@ -33,7 +34,9 @@ async function hasNewVersion(): Promise<boolean> {
   try {
     const r = await fetch(`/version.json?t=${Date.now()}`, { cache: "no-store" });
     if (!r.ok) return false;
-    const { build } = (await r.json()) as { build?: string };
+    const { build, src } = (await r.json()) as { build?: string; src?: string };
+    // 같은 코드를 한 번 더 빌드한 것(깃 푸시 자동 배포와 직접 배포가 겹친 경우)이면 띄우지 않는다
+    if (src && src === __SRC_HASH__) return false;
     // 서버 빌드가 지금 빌드보다 '나중'일 때만 새 버전이다.
     // (CDN 이 잠시 예전 version.json 을 주거나 이전 배포로 되돌린 경우에는 띄우지 않는다)
     const server = Date.parse(build ?? "");

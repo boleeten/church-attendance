@@ -1,16 +1,34 @@
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { getDept, type Department } from "./src/config/departments.js";
 
 // 배포마다 달라지는 빌드 번호. 앱은 /version.json 과 비교해 새 버전이 나왔는지 안다.
 const BUILD_ID = new Date().toISOString();
+// 소스 지문: 같은 코드를 두 번 빌드해도(깃 푸시 자동 배포 + 직접 배포) 같은 값이 나온다.
+// 앱은 이 값이 같으면 빌드 시각이 달라도 '새 버전'으로 보지 않는다.
+const SRC_HASH = (() => {
+  const h = createHash("sha256");
+  const walk = (p: string) => {
+    if (!existsSync(p)) return;
+    if (statSync(p).isDirectory()) {
+      for (const f of readdirSync(p).sort()) walk(join(p, f));
+    } else {
+      h.update(p).update(readFileSync(p));
+    }
+  };
+  for (const p of ["src", "public", "index.html", "package.json", "vite.config.ts"]) walk(p);
+  return h.digest("hex").slice(0, 16);
+})();
 
 function versionFile(): Plugin {
   return {
     name: "version-file",
     apply: "build",
     generateBundle() {
-      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD_ID }) });
+      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD_ID, src: SRC_HASH }) });
     },
   };
 }
@@ -63,7 +81,7 @@ export default defineConfig(({ mode }) => {
   const dept = getDept(env.VITE_DEPT);
   return {
     plugins: [react(), versionFile(), deptBranding(dept, env.VITE_SUPABASE_URL)],
-    define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+    define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __SRC_HASH__: JSON.stringify(SRC_HASH) },
     server: { port: 5183 },
   };
 });
