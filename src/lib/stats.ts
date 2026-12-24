@@ -138,12 +138,31 @@ export function toCSV(rows: (string | number | null | undefined)[][]): string {
   return rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
 }
 
+/**
+ * CSV 읽기. 따옴표로 감싼 칸 안의 쉼표·줄바꿈("우유, 땅콩", 여러 줄 양육일지)과 "" 를 그대로 살린다.
+ * 칸 앞뒤 공백은 지우고, 빈 줄은 건너뛴다.
+ */
 export function parseCSV(text: string): string[][] {
-  return text
-    .replace(/^﻿/, "")
-    .split(/\r?\n/)
-    .filter((l) => l.trim())
-    .map((l) => l.split(",").map((c) => c.trim().replace(/^"|"$/g, "")));
+  const src = text.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const endCell = () => { row.push(cell.trim()); cell = ""; };
+  const endRow = () => { endCell(); if (row.some((c) => c)) rows.push(row); row = []; };
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else cell += ch;
+    } else if (ch === '"' && !cell.trim()) { cell = ""; quoted = true; }
+    else if (ch === ",") endCell();
+    else if (ch === "\n") endRow();
+    else if (ch !== "\r") cell += ch;
+  }
+  if (cell || row.length) endRow();
+  return rows.map((r) => r.map((c) => c.replace(/\r\n/g, "\n")));
 }
 
 /** 생년월일이 m월(1~12)인 학생을 날짜순으로. today가 생일이면 isToday */

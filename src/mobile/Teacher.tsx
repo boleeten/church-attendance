@@ -15,6 +15,7 @@ import { visibleNotifications } from "../lib/messages";
 import { formatPhone } from "../lib/phone";
 import { noteStatus } from "../lib/notes";
 import { NoteThread } from "../ui/NoteThread";
+import { CareLogSection } from "../ui/CareLog";
 import { BUILD_TIME, checkAndReload } from "../lib/update";
 import { DateDial } from "../ui/DateDial";
 import { InstallGuide } from "../ui/InstallGuide";
@@ -395,6 +396,7 @@ export function StudentDetail() {
             </div>
           ))}
         </div>
+        <CareLogSection studentId={s.id} />
         <div className="row between">
           <h2 className="t-base b">심방노트</h2>
           <Button variant="secondary" size="s" onClick={() => setNoteFor(s)}>노트 작성</Button>

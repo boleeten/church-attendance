@@ -186,3 +186,36 @@ export interface Data {
 }
 
 export const REASONS = ["질병", "가족 행사·여행", "늦잠", "연락 안 됨", "기타"] as const;
+
+/** 양육일지: 학생마다 하나. 관리자가 CSV로 올리고 관리자와 그 반 교사가 본다 */
+export interface CareLog {
+  studentId: string;
+  school: string;
+  /** 출석상태 (진급예정 학생은 이 앱에 출석 기록이 없어서 CSV로 받는다) */
+  attendance: string;
+  worship: string;
+  training: string;
+  personality: string;
+  family: string;
+  health: string;
+  visit: string;
+  direction: string;
+  /** 올린 때의 반·담임 (학년도 전환 뒤에도 남도록 글자로 저장) */
+  classLabel: string;
+  teacherLabel: string;
+  updatedAt: string;
+  updatedBy?: string | null;
+}
+
+/** 양육일지 항목 (CSV 머리글 = 화면 제목) */
+export const CARE_FIELDS = [
+  ["attendance", "출석상태"],
+  ["worship", "예배·말씀·기도"],
+  ["training", "훈련·신앙성장"],
+  ["personality", "성향·관계"],
+  ["family", "가족·가정신앙"],
+  ["health", "건강·돌봄"],
+  ["visit", "심방·기도제목"],
+  ["direction", "양육 방향·인계"],
+] as const;
+export type CareField = (typeof CARE_FIELDS)[number][0];

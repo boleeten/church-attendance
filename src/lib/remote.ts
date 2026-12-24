@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { makeThumb } from "./image";
 import { thumbPath } from "./thumb";
 import { defaultSettings } from "./seed";
-import type { Data, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
+import type { CareLog, Data, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -185,6 +185,19 @@ export const remote = {
     await writes;
     const { data, error } = await sb.from(table).delete().in("id", ids).select("id");
     return error ? error.message : data?.length ?? 0;
+  },
+  /** 양육일지가 있는 학생 id (목록 표시용) */
+  async careLogIds(): Promise<string[]> {
+    if (!sb) return [];
+    const rows = await fetchAll<{ studentId: string }>("care_logs", { columns: "student_id" });
+    return rows.map((r) => r.studentId);
+  },
+  /** 학생 한 명의 양육일지. 없거나 볼 권한이 없으면 null */
+  async careLog(studentId: string): Promise<CareLog | null> {
+    if (!sb) return null;
+    const { data, error } = await sb.from("care_logs").select("*").eq("student_id", studentId).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? (mapKeys(data as Record<string, unknown>, camel) as unknown as CareLog) : null;
   },
   remove(table: string, match: Record<string, unknown>) {
     if (!sb) return;

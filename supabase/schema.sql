@@ -475,3 +475,27 @@ drop policy if exists ncom_update on public.note_comments;
 create policy ncom_update on public.note_comments for update to authenticated using (author_id = auth.uid()) with check (author_id = auth.uid());
 drop policy if exists ncom_delete on public.note_comments;
 create policy ncom_delete on public.note_comments for delete to authenticated using (author_id = auth.uid());
+
+-- ───────── 양육일지 (2026-12-24) ─────────
+
+create table if not exists public.care_logs (
+  student_id text primary key references public.students (id) on delete cascade,
+  school text not null default '',
+  attendance text not null default '',
+  worship text not null default '',
+  training text not null default '',
+  personality text not null default '',
+  family text not null default '',
+  health text not null default '',
+  visit text not null default '',
+  direction text not null default '',
+  class_label text not null default '',
+  teacher_label text not null default '',
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id)
+);
+alter table public.care_logs enable row level security;
+drop policy if exists care_read on public.care_logs;
+create policy care_read on public.care_logs for select to authenticated using (is_admin() or teaches_student(student_id));
+drop policy if exists care_write on public.care_logs;
+create policy care_write on public.care_logs for all to authenticated using (is_admin()) with check (is_admin());

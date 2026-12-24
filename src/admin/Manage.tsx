@@ -1,13 +1,16 @@
 import { formatPhone } from "../lib/phone";
 import { classShort as deptClassShort, GRADES, GROUPS, GROUPS_TEXT, gradeName, gradeShortName, parseClassText, parseGrade } from "../config/dept";
 import { lastPastorReply, threadText } from "../lib/notes";
+import { saveCareLogs, useCareLogIds } from "../lib/careLog";
+import { CARE_TEMPLATE_HEAD, careTemplateRows, parseCareCsv, type CareImport } from "../lib/careImport";
+import { CareLogSection } from "../ui/CareLog";
 import { Children, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { currentSunday, todayISO, fmtBirth, parseBirth, fmtDot, fmtMD, fmtRelDay, fmtStamp, fmtTime12 } from "../lib/date";
 import { toast } from "../lib/remote";
 import { activeStudents, monthBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, classSummary, consecutiveAbsences, download, groupTeachers, homeroomName, parseCSV, pctText, personRate, roster, studentsSummary, teacherDuty, teacherSummary, toCSV, yearSundays, type Summary } from "../lib/stats";
-import { deleteStudent, deleteStudents, graduateStudents, statusForClass, longClassId, longGroupOf, longLabel, accountClasses, accountRecords, addClass, assignmentViolations, sameGroupClass, canDeleteAccounts, deleteAccount, deleteClass, canManageAccount, getData, canResetPassword, classCount, classLabel, classShort, moveStudents, resetPassword, sendStudentReminders, setAssignment, setUserActive, upsertStudent, upsertUser, useData, useMe } from "../lib/store";
+import { audit, deleteStudent, deleteStudents, graduateStudents, statusForClass, longClassId, longGroupOf, longLabel, accountClasses, accountRecords, addClass, assignmentViolations, sameGroupClass, canDeleteAccounts, deleteAccount, deleteClass, canManageAccount, getData, canResetPassword, classCount, classLabel, classShort, moveStudents, resetPassword, sendStudentReminders, setAssignment, setUserActive, upsertStudent, upsertUser, useData, useMe } from "../lib/store";
 import { attendsClass, type ClassRoom, type Data, type Gender, type Role, type Student, type StudentStatus, type User } from "../lib/types";
 import { Avatar, Badge, Button, Icon, MarkDot, Modal, Note, PhotoAvatar, Progress, Seg } from "../ui";
 import { Page, useAdminDate } from "./AdminApp";
@@ -342,6 +345,26 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
   );
 }
 
+function CareResultModal({ r, onClose }: { r: CareImport; onClose: () => void }) {
+  const list = (title: string, items: string[], tone: string) =>
+    items.length > 0 && (
+      <div className="col g6">
+        <strong className={`sb ${tone}`}>{title} {items.length}줄</strong>
+        <p className="t-sm" style={{ lineHeight: 1.6 }}>{items.join(", ")}</p>
+      </div>
+    );
+  return (
+    <Modal title="양육일지 일괄 등록 결과" onClose={onClose} footer={<Button onClick={onClose}>확인</Button>}>
+      <strong className="t-lg b">{r.logs.length}명 등록</strong>
+      {r.logs.length > 0 && <p className="t-sm muted">이미 양육일지가 있던 학생은 새 내용으로 바뀌었습니다.</p>}
+      {list("학생을 찾지 못함", r.notFound, "c-error")}
+      {list("같은 이름이 여럿이라 등록하지 않음 (그룹·학년·반을 적어 주세요)", r.ambiguous, "c-warning")}
+      {list("6학년이라 건너뜀", r.skipped6, "muted")}
+      {r.missingHead.length > 0 && <Note>파일에 없는 칸: {r.missingHead.join(", ")} — 이 항목은 비어 있는 채로 등록됩니다.</Note>}
+    </Modal>
+  );
+}
+
 export function StudentDetailModal({ student, onClose }: { student: Student; onClose: () => void }) {
   const d = useData();
   const dates = yearSundays(d);
@@ -379,6 +402,7 @@ export function StudentDetailModal({ student, onClose }: { student: Student; onC
           <div key={dt} className="col center g6"><span className="t-xs muted">{fmtMD(dt)}</span><MarkDot mark={d.studentMarks[`${dt}|${student.id}`]} /></div>
         ))}
       </div>
+      <CareLogSection studentId={student.id} />
       <h3 className="t-base b">심방노트 {notes.length}건</h3>
       {notes.length === 0 && <p className="muted">작성된 심방노트가 없습니다.</p>}
       {notes.map((n) => (
@@ -407,6 +431,11 @@ export function Students() {
   const [status, setStatus] = useState(defaultStatus);
   const [mark, setMark] = useState("");
   const [streakOnly, setStreakOnly] = useState(false);
+  // 양육일지: "" 전체, "y" 있음, "n" 없음
+  const [care, setCare] = useState("");
+  const careIds = useCareLogIds();
+  const careRef = useRef<HTMLInputElement>(null);
+  const [careResult, setCareResult] = useState<CareImport | null>(null);
   // 생일: "" 전체, "this" 이번 달, "1"~"12" 그 달
   const [birth, setBirth] = useState(params.get("birth") ?? "");
   // 새친구반 반 배정 대상만 (대시보드 안내에서 들어올 때)
@@ -459,14 +488,15 @@ export function Students() {
         if (mark && (mark === "U" ? !!m : m !== mark)) return false;
         if (streakOnly && consecutiveAbsences(d.studentMarks, s.id, dates).count < 2) return false;
         if (readyOnly && !readyIds.has(s.id)) return false;
+        if (care && careIds.has(s.id) !== (care === "y")) return false;
         if (birth && s.birthDate?.slice(5, 7) !== String(birth === "this" ? +todayISO().slice(5, 7) : +birth).padStart(2, "0")) return false;
         return true;
       })
       .sort((a, b) => (birth ? (a.s.birthDate ?? "").slice(8).localeCompare((b.s.birthDate ?? "").slice(8)) : 0) || (a.c && b.c ? d.classes.indexOf(a.c) - d.classes.indexOf(b.c) : 0) || a.s.name.localeCompare(b.s.name, "ko"));
-  }, [d, q, group, grade, classId, status, mark, streakOnly, birth, readyOnly, readyIds, date, dates]);
+  }, [d, q, group, grade, classId, status, mark, streakOnly, birth, readyOnly, readyIds, date, dates, care, careIds]);
 
   const view = rows;
-  const reset = () => { setQ(""); setGroup(""); setGrade(""); setClassId(""); setStatus("등록"); setMark(""); setStreakOnly(false); setBirth(""); setReadyOnly(false); };
+  const reset = () => { setQ(""); setGroup(""); setGrade(""); setClassId(""); setStatus("등록"); setMark(""); setStreakOnly(false); setBirth(""); setReadyOnly(false); setCare(""); };
   const upd = (f: (v: string) => void) => (v: string) => f(v);
   /** 반 필터: 새친구반을 고르면 상태를 '새친구'로, 새친구반에서 다른 반으로 바꾸면 '등록'으로 맞춘다 */
   const pickClass = (v: string) => {
@@ -506,6 +536,18 @@ export function Students() {
   const exportCsv = () =>
     download(`학생명부_${date}.csv`, toCSV([["이름", "성별", "생년월일", "그룹", "학년", "반", "담임교사", "학생 연락처", "보호자 연락처", "보호자 관계", "상태", "출석률"], ...rows.map(({ s, c, teacher }) => [s.name, s.gender ?? "", fmtBirth(s.birthDate), c ? `${c.group}부` : "", c ? (c.grade ? gradeShortName(c.grade) : "새친구반") : "", c && c.grade ? c.no : "", teacher, s.phone, s.guardianPhone, s.guardianRel, s.status, pctText(personRate(d.studentMarks, s.id, dates).rate)])]));
 
+  /** 양육일지 CSV: 찾은 학생만 저장하고, 못 찾은 줄은 결과 창에 보여 준다 */
+  const importCare = async (file: File) => {
+    const all = parseCSV((await file.text()).replace(/^\uFEFF/, ""));
+    const r = parseCareCsv(getData(), all, me?.id ?? "");
+    if (r.missingHead.includes("이름")) return toast("첫 줄에 '이름' 칸이 없습니다. '양육일지 양식'으로 받은 파일에 적어 주세요.", "error");
+    if (r.logs.length) {
+      const err = await saveCareLogs(r.logs);
+      if (err) return toast(`양육일지를 저장하지 못했습니다. ${err}`, "error");
+      audit("양육일지 등록", `${r.logs.length}명`, "", file.name);
+    }
+    setCareResult(r);
+  };
   const importCsv = async (file: File) => {
     const all = parseCSV(await file.text());
     // 첫 줄 제목으로 칸을 찾는다. 성별·생년월일 칸이 없는 예전 양식도 받는다
@@ -562,6 +604,7 @@ export function Students() {
           <SelectBox label="출석 상태" value={mark} onChange={upd(setMark)}><option value="">출석 상태: 전체</option><option value="P">출석 상태: 출석</option><option value="A">출석 상태: 결석</option><option value="U">출석 상태: 미확인</option></SelectBox>
           <SelectBox label="생일" value={birth} onChange={upd(setBirth)}><option value="">생일: 전체</option><option value="this">생일: 이번 달 생일</option>{Array.from({ length: 12 }, (_, i) => <option key={i} value={String(i + 1)}>생일: {i + 1}월</option>)}</SelectBox>
           {readyIds.size > 0 && <label className="chk"><input type="checkbox" checked={readyOnly} onChange={(e) => setReadyOnly(e.target.checked)} />새친구 반 배정 대상 ({readyIds.size})</label>}
+          <SelectBox label="양육일지" value={care} onChange={setCare}><option value="">양육일지: 전체</option><option value="y">양육일지: 있음</option><option value="n">양육일지: 없음</option></SelectBox>
           <label className="chk"><input type="checkbox" checked={streakOnly} onChange={(e) => setStreakOnly(e.target.checked)} />연속 결석만</label>
           <span className="spacer" />
           <button type="button" className="filter-reset" onClick={reset}>필터 초기화</button>
@@ -578,6 +621,9 @@ export function Students() {
             <Button variant="outline" size="s" onClick={exportCsv}><Icon name="download" size={14} />Excel 다운로드</Button>
             <Button variant="secondary" size="s" onClick={() => fileRef.current?.click()}>Excel/CSV 일괄 등록</Button>
             <Button variant="outline" size="s" className="btn-line" onClick={() => download("학생_일괄등록_양식.csv", toCSV([["이름", "성별", "생년월일", "그룹", "학년", "반", "학생 연락처", "보호자 연락처", "보호자 관계", "상태"], ["홍길동", "남", "2016-03-07", `${GROUPS[0]}부`, gradeShortName(GRADES[0]), 2, "010-0000-0000", "010-0000-0000", "모", ""], ["김하늘", "여", "2015-11-21", `${GROUPS[GROUPS.length - 1]}부`, gradeShortName(GRADES[1] ?? GRADES[0]), 1, "010-0000-0000", "010-0000-0000", "부", ""], ["이새봄", "여", "2017-05-02", `${GROUPS[0]}부`, gradeShortName(GRADES[0]), 1, "010-0000-0000", "010-0000-0000", "모", "진급예정"]]))}><Icon name="download" size={14} />양식 받기</Button>
+            <Button variant="secondary" size="s" onClick={() => careRef.current?.click()}>양육일지 일괄 등록</Button>
+            <Button variant="outline" size="s" className="btn-line" onClick={() => download("양육일지_양식.csv", toCSV([CARE_TEMPLATE_HEAD, ...careTemplateRows(getData())]))}><Icon name="download" size={14} />양육일지 양식</Button>
+            <input ref={careRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCare(f); e.target.value = ""; }} />
             <Button size="s" onClick={() => setEdit("new")}><Icon name="plus" size={14} />학생 등록</Button>
             <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCsv(f); e.target.value = ""; }} />
           </div>
@@ -589,7 +635,7 @@ export function Students() {
               {view.map(({ s, c, teacher }) => (
                 <tr key={s.id}>
                   <td><input type="checkbox" checked={sel.has(s.id)} onChange={() => toggle(s.id)} aria-label={`${s.name} 선택`} /></td>
-                  <td><span className="row g8"><PhotoAvatar name={s.name} photo={s.photo} size={40} /><strong className="sb">{s.name}</strong>{readyIds.has(s.id) && <Badge tone="warning">반 배정 대상</Badge>}</span></td>
+                  <td><span className="row g8"><PhotoAvatar name={s.name} photo={s.photo} size={40} /><strong className="sb">{s.name}</strong>{careIds.has(s.id) && <Badge tone="info">양육</Badge>}{readyIds.has(s.id) && <Badge tone="warning">반 배정 대상</Badge>}</span></td>
                   <td>{s.gender ?? "-"}</td>
                   <td className="num">{fmtBirth(s.birthDate) || "-"}</td>
                   <td>{c ? `${c.group}부` : "-"}</td><td>{c ? (c.grade ? gradeName(c.grade) : "새친구") : "-"}</td><td>{s.status === "장결자" ? <span className="col"><span className="sb c-warning">장결자반</span>{c && <span className="t-xs muted">원래 {c.no}반</span>}</span> : c ? (c.grade ? `${c.no}반` : "새친구반") : <span className="sb c-warning">미배정</span>}</td>
@@ -607,6 +653,7 @@ export function Students() {
       </section>
       {edit && <StudentForm student={edit === "new" ? null : edit} onClose={() => setEdit(null)} />}
       {detail && <StudentDetailModal student={detail} onClose={() => setDetail(null)} />}
+      {careResult && <CareResultModal r={careResult} onClose={() => setCareResult(null)} />}
       {moving && (
         <Modal title={`선택 학생 ${sel.size}명 반 이동`} onClose={() => setMoving(false)} footer={<><Button variant="outline" onClick={() => setMoving(false)}>취소</Button><Button disabled={!moveTo} onClick={() => { const e = moveStudents([...sel], moveTo); if (e) return toast(e, "error"); toast("반을 이동했습니다. 이전 출석 기록은 그대로 보존됩니다."); setSel(new Set()); setMoving(false); }}>이동</Button></>}>
           <SelectBox label="이동할 반" value={moveTo} onChange={setMoveTo}>
