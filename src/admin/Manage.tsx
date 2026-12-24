@@ -290,7 +290,7 @@ export function Dashboard() {
 }
 
 // ───────── A02 학생 목록 및 관리 ─────────
-const STATUSES: StudentStatus[] = ["등록", "새친구", "장결자", "교회이동", "졸업"];
+const STATUSES: StudentStatus[] = ["등록", "새친구", "장결자", "교회이동", "졸업", "진급예정"];
 const statusTone = (s: StudentStatus) => (s === "등록" ? "success" : s === "새친구" ? "fresh" : s === "장결자" ? "warning" : "neutral");
 
 function StudentForm({ student, onClose }: { student: Student | null; onClose: () => void }) {
@@ -302,6 +302,7 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
     if (!f.name.trim()) return setErr("이름을 입력해 주세요.");
     const c = d.classes.find((x) => x.id === f.classId);
     if (!c && f.status === "장결자") return setErr("장결자는 복귀할 반을 선택해 주세요.");
+    if (f.status === "진급예정" && c?.grade !== GRADES[0]) return setErr(`진급예정 학생은 ${d.settings.year + 1}학년도에 들어갈 ${gradeName(GRADES[0])} 반을 선택해 주세요.`);
     upsertStudent({ ...f, name: f.name.trim(), id: student?.id });
     toast(student ? "학생 정보를 수정했습니다." : "학생을 등록했습니다.");
     onClose();
@@ -322,15 +323,15 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
           </div>
         </div>
         <div className="field"><label>생년월일</label><div className="input m"><input type="date" value={f.birthDate ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set("birthDate", e.target.value || null)} aria-label="생년월일" /></div></div>
-        <div className="field"><label>{f.status === "장결자" ? "원래 반 (복귀할 반)" : "반"}</label>
+        <div className="field"><label>{f.status === "장결자" ? "원래 반 (복귀할 반)" : f.status === "진급예정" ? `${d.settings.year + 1}학년도에 들어갈 반` : "반"}</label>
           <SelectBox label="반" value={f.classId} onChange={(v) => set("classId", v)}>
             <option value="">반 미배정</option>
-            {d.classes.map((c) => <option key={c.id} value={c.id}>{classLabel(c)} (현재 {classCount(c.id)}명)</option>)}
+            {d.classes.filter((c) => f.status !== "진급예정" || c.grade === GRADES[0]).map((c) => <option key={c.id} value={c.id}>{classLabel(c)} (현재 {classCount(c.id)}명)</option>)}
           </SelectBox>
         </div>
         <div className="field"><label>상태</label>
           <SelectBox label="상태" value={statusForClass(f.classId, f.status)} onChange={(v) => set("status", v)}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</SelectBox>
-          {d.classes.find((c) => c.id === f.classId)?.grade === 0 ? <span className="t-xs muted">새친구반 학생은 '새친구' 상태가 됩니다</span> : f.status === "새친구" ? <span className="t-xs muted">새친구반이 아니면 '등록' 상태가 됩니다</span> : null}
+          {d.classes.find((c) => c.id === f.classId)?.grade === 0 ? <span className="t-xs muted">새친구반 학생은 '새친구' 상태가 됩니다</span> : f.status === "새친구" ? <span className="t-xs muted">새친구반이 아니면 '등록' 상태가 됩니다</span> : f.status === "진급예정" ? <span className="t-xs muted">{d.settings.year + 1}학년도 전환 때까지 출석부·통계·교사 화면에 나오지 않습니다</span> : null}
         </div>
         {inp("학생 연락처", "phone", "010-0000-0000")}
         {inp("보호자 연락처", "guardianPhone", "010-0000-0000")}
@@ -453,7 +454,7 @@ export function Students() {
         const lg = longGroupOf(classId);
         if (lg && (s.status !== "장결자" || c?.group !== lg)) return false;
         if (classId === "none" ? !!c : classId && !lg && (s.classId !== classId || s.status === "장결자")) return false;
-        if (status ? s.status !== status : s.status === "졸업") return false; // 졸업생은 상태 필터에서 '졸업'을 골랐을 때만 보인다
+        if (status ? s.status !== status : s.status === "졸업" || s.status === "진급예정") return false; // 졸업생·진급예정은 상태 필터에서 골랐을 때만 보인다
         const m = d.studentMarks[`${date}|${s.id}`];
         if (mark && (mark === "U" ? !!m : m !== mark)) return false;
         if (streakOnly && consecutiveAbsences(d.studentMarks, s.id, dates).count < 2) return false;
@@ -582,7 +583,7 @@ export function Students() {
                   <td>{s.gender ?? "-"}</td>
                   <td className="num">{fmtBirth(s.birthDate) || "-"}</td>
                   <td>{c ? `${c.group}부` : "-"}</td><td>{c ? (c.grade ? gradeName(c.grade) : "새친구") : "-"}</td><td>{s.status === "장결자" ? <span className="col"><span className="sb c-warning">장결자반</span>{c && <span className="t-xs muted">원래 {c.no}반</span>}</span> : c ? (c.grade ? `${c.no}반` : "새친구반") : <span className="sb c-warning">미배정</span>}</td>
-                  <td>{s.status === "장결자" ? "-" : teacher}</td>
+                  <td>{s.status === "장결자" || s.status === "진급예정" ? "-" : teacher}</td>
                   <td className="num">{s.phone || "-"}</td><td className="num">{s.guardianPhone || "-"}</td>
                   <td><Badge tone={statusTone(s.status)}>{s.status}</Badge></td>
                   <td className="sb num">{pctText(personRate(d.studentMarks, s.id, dates).rate)}</td>

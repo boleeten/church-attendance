@@ -1,7 +1,9 @@
 export type Role = "teacher" | "head" | "admin" | "super" | "owner";
 export type Mark = "P" | "A"; // 출석 / 결석 (값이 없으면 미확인)
 export type Gender = "남" | "여";
-export type StudentStatus = "등록" | "새친구" | "장결자" | "교회이동" | "졸업";
+export type StudentStatus = "등록" | "새친구" | "장결자" | "교회이동" | "졸업" | "진급예정";
+/** 진급예정: 다음 학년도에 첫 학년으로 올라올 학생. 미리 첫 학년 반을 정해 두지만 출석·집계·교사 화면에는 나오지 않는다 */
+export const isPreRegistered = (s: StudentStatus) => s === "진급예정";
 /** 재적(등록) 학생: 전체 인원·부별 인원·출석률 집계 대상. 새친구는 재적에 넣지 않는다 */
 export const isEnrolled = (s: StudentStatus) => s === "등록";
 /** 반 출석부에 오르는 학생: 등록 + 새친구 (새친구반 출석체크·3주 연속 출석 판단) */

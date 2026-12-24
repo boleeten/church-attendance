@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { fmtDot, fmtMD, fmtRelDay, fmtStamp, fmtTime12, ym, fmtBirth } from "../lib/date";
 import { remote, remoteEnabled, toast } from "../lib/remote";
 import { activeStudents, attendingStudents, allStaff, classSummary, download, homeroomName, pctText, personRate, teacherDuty, yearSundays } from "../lib/stats";
-import { audit, canManageAccount, canResetPassword, classLabel, exportBackup, importBackup, promoteGrades, pendingGraduates, resetPassword, sendStudentReminders, sendTeacherReminders, setUserActive, updateSettings, upsertUser, useData, useMe } from "../lib/store";
+import { audit, canManageAccount, canResetPassword, classLabel, exportBackup, importBackup, promoteGrades, pendingGraduates, activatePreRegistered, firstGradeOccupied, preRegistered, resetPassword, sendStudentReminders, sendTeacherReminders, setUserActive, updateSettings, upsertUser, useData, useMe } from "../lib/store";
 import type { Data, Mark, Role, User } from "../lib/types";
 import { Avatar, Badge, Button, Icon, Modal, Note, Pager, Switch } from "../ui";
 import { Page, useAdminDate } from "./AdminApp";
@@ -22,7 +22,7 @@ function monthlyRates(marks: Record<string, Mark>, id: string, dates: string[]) 
 const MONTHS = Array.from({ length: 12 }, (_, i) => `${i + 1}월`);
 
 const SHARED: SheetDef[] = [
-  { name: "전체 학생 명부", rows: (d) => [["이름", "성별", "생년월일", "그룹", "학년", "반", "담임교사", "상태"], ...d.students.filter((s) => s.status !== "졸업").map((s) => { const c = classOf(d, s); return [s.name, s.gender ?? "", fmtBirth(s.birthDate), c ? `${c.group}부` : "", c ? (c.grade ? gradeShortName(c.grade) : "새친구반") : "", c && c.grade ? c.no : "", homeroomName(d, s.classId), s.status]; })] },
+  { name: "전체 학생 명부", rows: (d) => [["이름", "성별", "생년월일", "그룹", "학년", "반", "담임교사", "상태"], ...d.students.filter((s) => s.status !== "졸업" && s.status !== "진급예정").map((s) => { const c = classOf(d, s); return [s.name, s.gender ?? "", fmtBirth(s.birthDate), c ? `${c.group}부` : "", c ? (c.grade ? gradeShortName(c.grade) : "새친구반") : "", c && c.grade ? c.no : "", homeroomName(d, s.classId), s.status]; })] },
   // 한 사람이 한 줄: 이름·반 옆으로 주일 날짜가 이어지고, 그 아래 칸에 출석 여부
   { name: "학생 주일 출석 원본", rows: (d) => { const dates = yearSundays(d); const list = attendingStudents(d).map((s) => ({ s, c: classOf(d, s) })).sort((a, b) => (a.c ? classLabel(a.c) : "~").localeCompare(b.c ? classLabel(b.c) : "~", "ko") || a.s.name.localeCompare(b.s.name, "ko")); return [["학생", "반", ...dates.map(fmtMD), "출석", "결석", "출석률"], ...list.map(({ s, c }) => { const r = personRate(d.studentMarks, s.id, dates); return [s.name, c ? classLabel(c) : "", ...dates.map((dt) => markText(d.studentMarks[`${dt}|${s.id}`])), r.p, r.a, pctText(r.rate)]; })]; } },
   { name: "반별 출석현황", rows: (d) => [["주일", "반", "전체", "출석", "결석", "미확인", "출석률", "완료"], ...yearSundays(d).flatMap((dt) => d.classes.map((c) => { const s = classSummary(d, dt, c.id); return [dt, classLabel(c), s.total, s.p, s.a, s.u, pctText(s.rate), s.completed ? "완료" : "미완료"]; }))] },
@@ -32,7 +32,7 @@ const SHARED: SheetDef[] = [
   { name: "교사 월간·연간 통계", rows: (d) => { const dates = yearSundays(d); return [["교사", "소속", ...MONTHS, "연간"], ...allStaff(d).map((u) => [u.name, `${u.group}부`, ...monthlyRates(d.teacherMarks, u.id, dates), pctText(personRate(d.teacherMarks, u.id, dates).rate)])]; } },
 ];
 const PRIVATE: SheetDef[] = [
-  { name: "학생·보호자 연락처", rows: (d) => [["이름", "생년월일", "반", "학생 연락처", "보호자 연락처", "보호자 관계"], ...d.students.filter((s) => s.status !== "졸업").map((s) => { const c = classOf(d, s); return [s.name, fmtBirth(s.birthDate), c ? classLabel(c) : "", s.phone, s.guardianPhone, s.guardianRel]; })] },
+  { name: "학생·보호자 연락처", rows: (d) => [["이름", "생년월일", "반", "학생 연락처", "보호자 연락처", "보호자 관계"], ...d.students.filter((s) => s.status !== "졸업" && s.status !== "진급예정").map((s) => { const c = classOf(d, s); return [s.name, fmtBirth(s.birthDate), c ? classLabel(c) : "", s.phone, s.guardianPhone, s.guardianRel]; })] },
   { name: "심방노트", rows: (d) => [["주일", "학생", "반", "결석 사유", "내용", "작성자", "작성 시각", "답변·답글 (대화 순서대로)", "마지막 답변자", "마지막 답변 시각"], ...d.notes.map((n) => { const s = d.students.find((x) => x.id === n.studentId); const c = s ? classOf(d, s) : undefined; return [n.date, s?.name, c ? classLabel(c) : "", n.reason ?? "", n.content, d.users.find((u) => u.id === n.authorId)?.name, fmtStamp(n.createdAt), threadText(d, n), (() => { const r = lastPastorReply(d, n); return r ? authorLabel(d, r.authorId) : ""; })(), (() => { const r = lastPastorReply(d, n); return r ? fmtStamp(r.createdAt) : ""; })()]; })] },
 ];
 
@@ -228,6 +228,9 @@ export function YearSettings() {
   const dates = yearSundays(d);
   const lower = d.students.filter((s) => (s.status === "등록" || s.status === "장결자") && LOWER_GRADES.includes(classOf(d, s)?.grade ?? 0)).length;
   const sixth = pendingGraduates().length;
+  const pre = preRegistered().length;
+  const firstLeft = firstGradeOccupied();
+  const FIRST = gradeName(GRADES[0]);
   const LAST = gradeName(LAST_GRADE);
   const LOWER = gradesText(LOWER_GRADES);
   const meU = useMe()!;
@@ -246,12 +249,13 @@ export function YearSettings() {
         <div className="row g12 wrap"><strong className="t-3xl b">{d.settings.year}학년도</strong><Badge tone="success">운영 중</Badge><span className="muted">{d.settings.year}.01.01 ~ {d.settings.year}.12.31 · 주일 {dates.length} / 52주 진행</span></div>
         <h2 className="mt8">{d.settings.year + 1}학년도 전환 절차</h2>
         <div className="steps">
-          {["백업 받기", `${LAST} 졸업 처리`, `${LOWER} 진급 처리`, "반 재배정"].map((t, i, all) => <span key={t}><b>{i + 1}</b>{t}{i < all.length - 1 && <Icon name="right" size={14} />}</span>)}
+          {["백업 받기", `${LAST} 졸업 처리`, `${LOWER} 진급 처리`, "진급예정 등록", "반 재배정"].map((t, i, all) => <span key={t}><b>{i + 1}</b>{t}{i < all.length - 1 && <Icon name="right" size={14} />}</span>)}
         </div>
         <Note>진급은 되돌리기 어려우므로 실행 전에 반드시 백업 파일을 내려받아 두세요. 출석 기록과 심방노트는 처리 후에도 보존됩니다. {LAST}을 먼저 졸업 처리해야 아래 학년이 올라갈 {LAST} 반이 비워지므로, 졸업 처리 전에는 진급 처리를 할 수 없습니다.</Note>
         <div className="grid cols-3" style={{ gap: 16 }}>
           {action("users", `${LAST} 졸업 처리`, sixth ? `${LAST} ${sixth}명이 남아 있습니다. 학생 관리에서 선택해 심방노트 포함 Excel을 받은 뒤 졸업 처리합니다.` : `졸업 처리할 ${LAST} 학생이 없습니다.`, <Link to={`/admin/students?grade=${LAST_GRADE}&status=`} className="btn outline s">{LAST} 학생 보기</Link>)}
           {action("chart", "학생 진급 처리", sixth ? `${LAST} ${sixth}명을 먼저 졸업 처리해 주세요.` : `${LOWER} ${lower}명을 다음 학년의 같은 번호 반으로 진급시킵니다.`, <Button variant="outline" size="s" disabled={!lower || sixth > 0} onClick={() => window.confirm(`${LOWER} ${lower}명을 진급 처리할까요? 되돌리려면 백업 복구가 필요합니다.`) && toast(`${promoteGrades()}명을 진급 처리했습니다.`)}>진급 처리</Button>)}
+          {action("plus", `진급예정 ${FIRST} 등록`, !pre ? `미리 등록한 진급예정 학생이 없습니다. 학생 관리에서 상태를 '진급예정'으로 하고 ${FIRST} 반을 정해 두면 여기서 한 번에 등록합니다.` : firstLeft ? `진급예정 ${pre}명이 있습니다. ${FIRST} 반에 재학생 ${firstLeft}명이 남아 있어 진급 처리를 먼저 해 주세요.` : `진급예정 ${pre}명을 미리 정해 둔 ${FIRST} 반에 '등록'으로 넣습니다.`, <div className="row g6"><Link to="/admin/students?status=진급예정" className="btn outline s">명단 보기</Link><Button variant="outline" size="s" disabled={!pre || firstLeft > 0} onClick={async () => { if (!window.confirm(`진급예정 ${pre}명을 ${FIRST} 반에 등록할까요?`)) return; const err = await activatePreRegistered(); toast(err ?? `진급예정 ${pre}명을 ${FIRST}으로 등록했습니다.`, err ? "error" : "info"); }}>등록</Button></div>)}
           {action("grid", "학생 반 재배정", "새 학년도 반 편성에 맞춰 학생과 교사를 배정합니다.", <Link to="/admin/classes" className="btn outline s">반 재배정</Link>)}
           {action("download", "백업 및 복구", `마지막 백업 ${fmtRelDay(d.settings.lastBackup)}. 전체 데이터를 파일로 내려받거나 복구합니다.`, <div className="row g6"><Button variant="outline" size="s" onClick={() => download(`출석관리_백업_${new Date().toISOString().slice(0, 10)}.json`, exportBackup(), "application/json")}>백업 받기</Button><Button variant="outline" size="s" disabled={remoteEnabled} onClick={() => file.current?.click()}>복구</Button></div>)}
         </div>
