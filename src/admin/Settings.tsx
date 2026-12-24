@@ -231,6 +231,7 @@ export function YearSettings() {
   const pre = preRegistered().length;
   const firstLeft = firstGradeOccupied();
   const FIRST = gradeName(GRADES[0]);
+  const preNoClass = preRegistered().filter((s) => !s.classId).length;
   const LAST = gradeName(LAST_GRADE);
   const LOWER = gradesText(LOWER_GRADES);
   const meU = useMe()!;
@@ -255,7 +256,7 @@ export function YearSettings() {
         <div className="grid cols-3" style={{ gap: 16 }}>
           {action("users", `${LAST} 졸업 처리`, sixth ? `${LAST} ${sixth}명이 남아 있습니다. 학생 관리에서 선택해 심방노트 포함 Excel을 받은 뒤 졸업 처리합니다.` : `졸업 처리할 ${LAST} 학생이 없습니다.`, <Link to={`/admin/students?grade=${LAST_GRADE}&status=`} className="btn outline s">{LAST} 학생 보기</Link>)}
           {action("chart", "학생 진급 처리", sixth ? `${LAST} ${sixth}명을 먼저 졸업 처리해 주세요.` : `${LOWER} ${lower}명을 다음 학년의 같은 번호 반으로 진급시킵니다.`, <Button variant="outline" size="s" disabled={!lower || sixth > 0} onClick={() => window.confirm(`${LOWER} ${lower}명을 진급 처리할까요? 되돌리려면 백업 복구가 필요합니다.`) && toast(`${promoteGrades()}명을 진급 처리했습니다.`)}>진급 처리</Button>)}
-          {action("plus", `진급예정 ${FIRST} 등록`, !pre ? `미리 등록한 진급예정 학생이 없습니다. 학생 관리에서 상태를 '진급예정'으로 하고 ${FIRST} 반을 정해 두면 여기서 한 번에 등록합니다.` : firstLeft ? `진급예정 ${pre}명이 있습니다. ${FIRST} 반에 재학생 ${firstLeft}명이 남아 있어 진급 처리를 먼저 해 주세요.` : `진급예정 ${pre}명을 미리 정해 둔 ${FIRST} 반에 '등록'으로 넣습니다.`, <div className="row g6"><Link to="/admin/students?status=진급예정" className="btn outline s">명단 보기</Link><Button variant="outline" size="s" disabled={!pre || firstLeft > 0} onClick={async () => { if (!window.confirm(`진급예정 ${pre}명을 ${FIRST} 반에 등록할까요?`)) return; const err = await activatePreRegistered(); toast(err ?? `진급예정 ${pre}명을 ${FIRST}으로 등록했습니다.`, err ? "error" : "info"); }}>등록</Button></div>)}
+          {action("plus", `진급예정 ${FIRST} 등록`, !pre ? `미리 등록한 진급예정 학생이 없습니다. 학생 관리에서 상태를 '진급예정'으로 등록해 두면 여기서 한 번에 등록합니다.` : firstLeft ? `진급예정 ${pre}명이 있습니다. ${FIRST} 반에 재학생 ${firstLeft}명이 남아 있어 진급 처리를 먼저 해 주세요.` : `진급예정 ${pre}명을 '등록'으로 바꿉니다. 정해 둔 ${FIRST} 반에 들어가고${preNoClass ? `, 반을 정하지 않은 ${preNoClass}명은 '반 미배정'으로 등록되니 학생 관리에서 반을 정해 주세요` : ""}.`, <div className="row g6"><Link to="/admin/students?status=진급예정" className="btn outline s">명단 보기</Link><Button variant="outline" size="s" disabled={!pre || firstLeft > 0} onClick={async () => { if (!window.confirm(`진급예정 ${pre}명을 ${FIRST} 반에 등록할까요?`)) return; const err = await activatePreRegistered(); toast(err ?? `진급예정 ${pre}명을 등록했습니다.${preNoClass ? ` 반 미배정 ${preNoClass}명은 학생 관리에서 반을 정해 주세요.` : ""}`, err ? "error" : "info"); }}>등록</Button></div>)}
           {action("grid", "학생 반 재배정", "새 학년도 반 편성에 맞춰 학생과 교사를 배정합니다.", <Link to="/admin/classes" className="btn outline s">반 재배정</Link>)}
           {action("download", "백업 및 복구", `마지막 백업 ${fmtRelDay(d.settings.lastBackup)}. 전체 데이터를 파일로 내려받거나 복구합니다.`, <div className="row g6"><Button variant="outline" size="s" onClick={() => download(`출석관리_백업_${new Date().toISOString().slice(0, 10)}.json`, exportBackup(), "application/json")}>백업 받기</Button><Button variant="outline" size="s" disabled={remoteEnabled} onClick={() => file.current?.click()}>복구</Button></div>)}
         </div>

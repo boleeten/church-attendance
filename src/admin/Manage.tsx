@@ -302,7 +302,7 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
     if (!f.name.trim()) return setErr("이름을 입력해 주세요.");
     const c = d.classes.find((x) => x.id === f.classId);
     if (!c && f.status === "장결자") return setErr("장결자는 복귀할 반을 선택해 주세요.");
-    if (f.status === "진급예정" && c?.grade !== GRADES[0]) return setErr(`진급예정 학생은 ${d.settings.year + 1}학년도에 들어갈 ${gradeName(GRADES[0])} 반을 선택해 주세요.`);
+    if (f.status === "진급예정" && c && c.grade !== GRADES[0]) return setErr(`진급예정 학생의 반은 ${gradeName(GRADES[0])} 반만 고를 수 있습니다. 아직 모르면 '반 미배정'으로 두세요.`);
     upsertStudent({ ...f, name: f.name.trim(), id: student?.id });
     toast(student ? "학생 정보를 수정했습니다." : "학생을 등록했습니다.");
     onClose();
@@ -331,7 +331,7 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
         </div>
         <div className="field"><label>상태</label>
           <SelectBox label="상태" value={statusForClass(f.classId, f.status)} onChange={(v) => set("status", v)}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</SelectBox>
-          {d.classes.find((c) => c.id === f.classId)?.grade === 0 ? <span className="t-xs muted">새친구반 학생은 '새친구' 상태가 됩니다</span> : f.status === "새친구" ? <span className="t-xs muted">새친구반이 아니면 '등록' 상태가 됩니다</span> : f.status === "진급예정" ? <span className="t-xs muted">{d.settings.year + 1}학년도 전환 때까지 출석부·통계·교사 화면에 나오지 않습니다</span> : null}
+          {d.classes.find((c) => c.id === f.classId)?.grade === 0 ? <span className="t-xs muted">새친구반 학생은 '새친구' 상태가 됩니다</span> : f.status === "새친구" ? <span className="t-xs muted">새친구반이 아니면 '등록' 상태가 됩니다</span> : f.status === "진급예정" ? <span className="t-xs muted">{d.settings.year + 1}학년도 전환 때까지 출석부·통계·교사 화면에 나오지 않습니다. 반은 나중에 정해도 됩니다</span> : null}
         </div>
         {inp("학생 연락처", "phone", "010-0000-0000")}
         {inp("보호자 연락처", "guardianPhone", "010-0000-0000")}
@@ -536,7 +536,7 @@ export function Students() {
       const want = isPre && (parseGrade(gr) === GRADES[0] - 1 || !clean(gr)) ? GRADES[0] : parseGrade(gr);
       const c = isPre ? d.classes.find((x) => String(x.group) === num(g) && x.grade === GRADES[0] && x.grade === want && String(x.no) === num(no))
         : nf ? d.classes.find((x) => x.grade === 0 && String(x.group) === num(g)) : d.classes.find((x) => String(x.group) === num(g) && x.grade === want && String(x.no) === num(no));
-      if (!c) unassigned.push(name);
+      if (!c && !isPre) unassigned.push(name); // 진급예정은 반을 나중에 정해도 된다
       if (isPre) pre++;
       upsertStudent({ name, gender, birthDate: parseBirth(birth), classId: c ? c.id : "", status, phone: clean(phone), guardianPhone: clean(guardian), guardianRel: clean(rel) });
       ok++;

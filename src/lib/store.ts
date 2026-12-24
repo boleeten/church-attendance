@@ -1082,8 +1082,7 @@ export async function activatePreRegistered(): Promise<string | null> {
   const picked = preRegistered();
   if (!picked.length) return "진급예정 학생이 없습니다.";
   if (firstGradeOccupied()) return `${gradeName(GRADES[0])} 반에 아직 재학생이 있습니다. 진급 처리를 먼저 해 주세요.`;
-  const noClass = picked.filter((s) => data.classes.find((c) => c.id === s.classId)?.grade !== GRADES[0]);
-  if (noClass.length) return `들어갈 ${gradeName(GRADES[0])} 반이 정해지지 않은 학생이 있습니다. (${noClass.slice(0, 3).map((s) => s.name).join(", ")}${noClass.length > 3 ? ` 외 ${noClass.length - 3}명` : ""})`;
+  // 반을 정하지 않은 학생은 '반 미배정'인 채로 등록한다 (학생 관리 > 반: 미배정에서 나중에 배정)
   if (remoteEnabled) {
     const err = await remote.updateIn("students", picked.map((s) => s.id), { status: "등록" });
     if (err) return `진급예정 학생 등록에 실패했습니다. (${err})`;
