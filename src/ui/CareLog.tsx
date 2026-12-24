@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useCareLog } from "../lib/careLog";
 import { fmtStamp } from "../lib/date";
 import { CARE_FIELDS, type CareLog } from "../lib/types";
+import { Button } from ".";
 
 /** 학생 상세의 양육일지. 항목마다 눌러서 펼친다 (처음에는 내용이 있는 첫 항목만 펼침) */
 export function CareLogSection({ studentId }: { studentId: string }) {
@@ -29,7 +30,9 @@ function CareLogBody({ log }: { log: CareLog }) {
         <span><span className="muted">작성 당시 교사</span> {log.teacherLabel || "-"}</span>
       </div>
       {filled.length > 1 && (
-        <button type="button" className="link t-xs" style={{ alignSelf: "flex-end" }} onClick={() => setOpen(allOpen ? new Set() : new Set(filled.map(([k]) => k)))}>{allOpen ? "모두 접기" : "모두 펼치기"}</button>
+        <Button variant="outline" size="s" className="care-all" onClick={() => setOpen(allOpen ? new Set() : new Set(filled.map(([k]) => k)))}>
+          <span className={`care-caret${allOpen ? " open" : ""}`} aria-hidden>▾</span>{allOpen ? "모두 접기" : "모두 펼치기"}
+        </Button>
       )}
       {CARE_FIELDS.map(([k, label]) => {
         const text = log[k].trim();

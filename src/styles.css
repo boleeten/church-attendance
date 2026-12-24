@@ -702,3 +702,6 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .care-caret { transition: transform 0.15s; color: var(--muted, #8a94a6); }
 .care-caret.open { transform: rotate(180deg); }
 .care-text { padding: 0 14px 14px; margin: 0; white-space: pre-wrap; line-height: 1.6; }
+.btn.care-all { align-self: flex-end; gap: 6px; background: #fff; color: var(--primary); box-shadow: inset 0 0 0 1.5px var(--primary); font-weight: 700; }
+.btn.care-all:hover { background: var(--soft); }
+.care-all .care-caret { color: inherit; }
