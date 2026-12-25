@@ -8,6 +8,9 @@ import { REASONS, type ClassRoom, type Data, type Mark, type Note as VisitNote, 
 import { Avatar, Badge, Button, Icon, MarkDot, Modal, Note, PhotoAvatar, Progress, Seg, Toggle } from "../ui";
 import { Page, useAdminDate } from "./AdminApp";
 import { ImportMarksButton } from "./ImportMarks";
+
+// 지난 출결 엑셀 올리기 버튼: 잠시 숨김. 다시 보이려면 true
+const SHOW_IMPORT_MARKS = false;
 import { authorLabel, CONFIRM_REPLY, lastIsConfirm, lastPastorReply, noteStatus, threadText } from "../lib/notes";
 import { NoteThread } from "../ui/NoteThread";
 import { classOf, GroupBar, groupStudents, newFriendStudents, incompleteClasses, Kpi, SelectBox, StudentDetailModal } from "./Manage";
@@ -174,7 +177,7 @@ export function StudentAttendance() {
             {tab === "student" && <label className="row g6 sb"><input type="checkbox" checked={longOnly} onChange={(e) => setLongOnly(e.target.checked)} />장결자 ({longAbsent.length})</label>}
           </div>
           <div className="row g8 wrap">
-            <ImportMarksButton />
+            {SHOW_IMPORT_MARKS && <ImportMarksButton />}
             <Button variant="outline" onClick={exportCsv}><Icon name="download" size={16} />연간 학생별 출결 Excel 다운로드</Button>
           </div>
         </div>
