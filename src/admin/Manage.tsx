@@ -4,6 +4,9 @@ import { lastPastorReply, threadText } from "../lib/notes";
 import { saveCareLogs, useCareLogIds } from "../lib/careLog";
 import { CARE_TEMPLATE_HEAD, careTemplateRows, parseCareCsv, type CareImport } from "../lib/careImport";
 import { CareLogSection } from "../ui/CareLog";
+
+/** 양육일지 일괄 등록·양식 버튼 표시 여부 (잠시 숨김. 다시 보이려면 true) */
+const SHOW_CARE_UPLOAD = false;
 import { Children, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
@@ -621,8 +624,8 @@ export function Students() {
             <Button variant="outline" size="s" onClick={exportCsv}><Icon name="download" size={14} />Excel 다운로드</Button>
             <Button variant="secondary" size="s" onClick={() => fileRef.current?.click()}>Excel/CSV 일괄 등록</Button>
             <Button variant="outline" size="s" className="btn-line" onClick={() => download("학생_일괄등록_양식.csv", toCSV([["이름", "성별", "생년월일", "그룹", "학년", "반", "학생 연락처", "보호자 연락처", "보호자 관계", "상태"], ["홍길동", "남", "2016-03-07", `${GROUPS[0]}부`, gradeShortName(GRADES[0]), 2, "010-0000-0000", "010-0000-0000", "모", ""], ["김하늘", "여", "2015-11-21", `${GROUPS[GROUPS.length - 1]}부`, gradeShortName(GRADES[1] ?? GRADES[0]), 1, "010-0000-0000", "010-0000-0000", "부", ""], ["이새봄", "여", "2017-05-02", `${GROUPS[0]}부`, gradeShortName(GRADES[0]), 1, "010-0000-0000", "010-0000-0000", "모", "진급예정"]]))}><Icon name="download" size={14} />양식 받기</Button>
-            <Button variant="secondary" size="s" onClick={() => careRef.current?.click()}>양육일지 일괄 등록</Button>
-            <Button variant="outline" size="s" className="btn-line" onClick={() => download("양육일지_양식.csv", toCSV([CARE_TEMPLATE_HEAD, ...careTemplateRows(getData())]))}><Icon name="download" size={14} />양육일지 양식</Button>
+            {SHOW_CARE_UPLOAD && <Button variant="secondary" size="s" onClick={() => careRef.current?.click()}>양육일지 일괄 등록</Button>}
+            {SHOW_CARE_UPLOAD && <Button variant="outline" size="s" className="btn-line" onClick={() => download("양육일지_양식.csv", toCSV([CARE_TEMPLATE_HEAD, ...careTemplateRows(getData())]))}><Icon name="download" size={14} />양육일지 양식</Button>}
             <input ref={careRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCare(f); e.target.value = ""; }} />
             <Button size="s" onClick={() => setEdit("new")}><Icon name="plus" size={14} />학생 등록</Button>
             <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCsv(f); e.target.value = ""; }} />
