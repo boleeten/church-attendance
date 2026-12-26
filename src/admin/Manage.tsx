@@ -304,6 +304,22 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
   const [f, setF] = useState<Omit<Student, "id">>(student ?? { name: "", classId: d.classes[0]?.id ?? "", gender: null, status: "등록", phone: "", guardianPhone: "", guardianRel: "모" });
   const [err, setErr] = useState("");
   const set = (k: keyof typeof f, v: string | null) => setF({ ...f, [k]: v });
+  // 상태를 '새친구'로 고르면 고른 반과 같은 부의 새친구반으로 자동 배정. 다른 상태로 되돌리면 원래 고른 반으로
+  const beforeNew = useRef<string | null>(null);
+  const pickClass = (v: string) => { beforeNew.current = null; set("classId", v); };
+  const pickStatus = (status: StudentStatus) => {
+    const c = d.classes.find((x) => x.id === f.classId);
+    let classId = f.classId;
+    if (status === "새친구" && c?.grade !== 0) {
+      const nf = d.classes.find((x) => x.grade === 0 && x.group === (c?.group ?? GROUPS[0]));
+      if (nf) { beforeNew.current = classId; classId = nf.id; }
+    } else if (status !== "새친구" && beforeNew.current !== null) {
+      classId = beforeNew.current;
+      beforeNew.current = null;
+    }
+    setF({ ...f, status, classId });
+  };
+  const newClass = d.classes.find((x) => x.id === f.classId && x.grade === 0);
   const save = () => {
     if (!f.name.trim()) return setErr("이름을 입력해 주세요.");
     const c = d.classes.find((x) => x.id === f.classId);
@@ -330,14 +346,14 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
         </div>
         <div className="field"><label>생년월일</label><div className="input m"><input type="date" value={f.birthDate ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set("birthDate", e.target.value || null)} aria-label="생년월일" /></div></div>
         <div className="field"><label>{f.status === "장결자" ? "원래 반 (복귀할 반)" : f.status === "진급예정" ? `${d.settings.year + 1}학년도에 들어갈 반` : "반"}</label>
-          <SelectBox label="반" value={f.classId} onChange={(v) => set("classId", v)}>
+          <SelectBox label="반" value={f.classId} onChange={pickClass}>
             <option value="">반 미배정</option>
             {d.classes.filter((c) => f.status !== "진급예정" || c.grade === GRADES[0]).map((c) => <option key={c.id} value={c.id}>{classLabel(c)} (현재 {classCount(c.id)}명)</option>)}
           </SelectBox>
         </div>
         <div className="field"><label>상태</label>
-          <SelectBox label="상태" value={statusForClass(f.classId, f.status)} onChange={(v) => set("status", v)}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</SelectBox>
-          {d.classes.find((c) => c.id === f.classId)?.grade === 0 ? <span className="t-xs muted">새친구반 학생은 '새친구' 상태가 됩니다</span> : f.status === "새친구" ? <span className="t-xs muted">새친구반이 아니면 '등록' 상태가 됩니다</span> : f.status === "진급예정" ? <span className="t-xs muted">{d.settings.year + 1}학년도 전환 때까지 출석부·통계·교사 화면에 나오지 않습니다. 반은 나중에 정해도 됩니다</span> : null}
+          <SelectBox label="상태" value={statusForClass(f.classId, f.status)} onChange={(v) => pickStatus(v as StudentStatus)}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</SelectBox>
+          {newClass ? <span className="t-xs muted">{f.status === "새친구" ? `${classLabel(newClass)}으로 ${student ? "저장" : "등록"}됩니다. 다른 부 학생이면 반에서 바꿔 주세요` : "새친구반 학생은 '새친구' 상태가 됩니다"}</span> : f.status === "새친구" ? <span className="t-xs muted">새친구반이 아니면 '등록' 상태가 됩니다</span> : f.status === "진급예정" ? <span className="t-xs muted">{d.settings.year + 1}학년도 전환 때까지 출석부·통계·교사 화면에 나오지 않습니다. 반은 나중에 정해도 됩니다</span> : null}
         </div>
         {inp("학생 연락처", "phone", "010-0000-0000")}
         {inp("보호자 연락처", "guardianPhone", "010-0000-0000")}
@@ -572,7 +588,8 @@ export function Students() {
       const gender: Gender | null = /^\s*(남|남자|M)\s*$/i.test(sex ?? "") ? "남" : /^\s*(여|여자|F)\s*$/i.test(sex ?? "") ? "여" : null;
       const num = (v?: string) => clean(v).replace(/[^0-9]/g, "");
       // 학년이나 반 칸에 '새친구'라고 적으면 그 부의 새친구반
-      const nf = /새친구/.test(`${gr ?? ""}${no ?? ""}`);
+      // 상태 칸이 '새친구'여도 마찬가지
+      const nf = /새친구/.test(`${gr ?? ""}${no ?? ""}${st ?? ""}`);
       // 상태 칸: 비우면 '등록'. '진급예정'(또는 '예정')이면 다음 학년도 첫 학년 반에 미리 넣는다
       const stText = clean(st).replace(/\s/g, "");
       const isPre = /예정/.test(stText);
