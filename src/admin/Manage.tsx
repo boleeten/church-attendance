@@ -741,8 +741,37 @@ function AssignModal({ cls, onClose }: { cls: ClassRoom; onClose: () => void }) 
   );
 }
 
+/** 반 카드의 '명단 보기': 그 반 학생만 (카드의 '현재 N명'과 같은 기준) */
+function RosterModal({ cls, onClose }: { cls: ClassRoom; onClose: () => void }) {
+  const d = useData();
+  const list = roster(d, cls.id);
+  return (
+    <Modal title={`${classLabel(cls)} 명단 · ${list.length}명`} onClose={onClose} footer={<Button variant="outline" onClick={onClose}>닫기</Button>}>
+      {list.length === 0 ? <p className="muted">이 반에 등록된 학생이 없습니다.</p> : (
+        <div className="tablewrap" style={{ flex: "none" }}>
+          <table className="tbl">
+            <thead><tr><th>번호</th><th>이름</th><th>성별</th><th>생년월일</th><th>보호자 연락처</th></tr></thead>
+            <tbody>
+              {list.map((s, i) => (
+                <tr key={s.id}>
+                  <td className="muted num">{i + 1}</td>
+                  <td><span className="row g8"><PhotoAvatar name={s.name} photo={s.photo} size={32} /><strong className="sb">{s.name}</strong></span></td>
+                  <td>{s.gender ?? "-"}</td>
+                  <td className="num">{fmtBirth(s.birthDate) || "-"}</td>
+                  <td className="num">{s.guardianPhone || "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 export function Classes() {
   const d = useData();
+  const [rosterOf, setRosterOf] = useState<ClassRoom | null>(null);
   const [g, setG] = useState<"1" | "2">("1");
   const [assign, setAssign] = useState<ClassRoom | null>(null);
   const [adding, setAdding] = useState(false);
@@ -804,6 +833,7 @@ export function Classes() {
                   <div className="row g8 class-actions">
                     <Button variant="outline" size="s" onClick={() => setAssign(c)}>교사 배정</Button>
                     <Link to={`/admin/students?class=${c.id}`} className="btn outline s">학생 이동</Link>
+                    <Button variant="outline" size="s" onClick={() => setRosterOf(c)}>명단 보기</Button>
                   </div>
                 </div>
               );
@@ -812,6 +842,7 @@ export function Classes() {
         </section>
       ))}
       </div>
+      {rosterOf && <RosterModal cls={rosterOf} onClose={() => setRosterOf(null)} />}
       {assign && <AssignModal cls={assign} onClose={() => setAssign(null)} />}
       {adding && (
         <Modal title={`${g}부 반 추가`} onClose={() => setAdding(false)} footer={<><Button variant="outline" onClick={() => setAdding(false)}>취소</Button><Button onClick={() => { addClass(group, Number(grade)); toast("반을 추가했습니다."); setAdding(false); }}>추가</Button></>}>
