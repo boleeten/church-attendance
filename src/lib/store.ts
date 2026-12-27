@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { classLong, classShort as deptClassShort, gradeName, gradesText, GRADES, GROUPS, LAST_GRADE, LOWER_GRADES } from "../config/dept";
-import { buildSeed, TEMP_PASSWORD } from "./seed";
+import { buildSeed, defaultSettings, TEMP_PASSWORD } from "./seed";
 import { flushWrites, remote, remoteEnabled, toast, type LiveChange } from "./remote";
 import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
@@ -33,7 +33,10 @@ function load(): Data {
     const raw = localStorage.getItem(DATA_KEY);
     if (raw) {
       const d = JSON.parse(raw) as Data;
-      if (d.version === 1) return pruneNotifications(d);
+      if (d.version === 1) {
+        d.settings.year = Math.max(d.settings.year, defaultSettings().year);
+        return pruneNotifications(d);
+      }
     }
   } catch {
     /* 손상된 저장값은 무시하고 새로 만든다 */

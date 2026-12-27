@@ -114,7 +114,8 @@ async function loadAll(): Promise<Data> {
     messages: desc(messages, "createdAt").map((m) => ({ ...m, images: m.images ?? [], links: m.links ?? [] })),
     receipts,
     comments: comments.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    settings: { ...defaultSettings(), ...(settings[0]?.data ?? {}) },
+    // 저장된 학년도가 지난해여도 새해 첫 주일부터는 그해 학년도로 본다 (1월 첫 주일이 출석부에 나오도록)
+    settings: ((x) => ({ ...x, year: Math.max(x.year, defaultSettings().year) }))({ ...defaultSettings(), ...(settings[0]?.data ?? {}) }),
   };
 }
 
