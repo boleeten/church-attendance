@@ -47,7 +47,7 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: "푸시 알림에 필요한 환경 변수가 설정되지 않았습니다." });
   }
   const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
-  webpush.setVapidDetails("mailto:admin@attendance.local", VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  webpush.setVapidDetails("https://lord-admin.vercel.app", VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
   const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
