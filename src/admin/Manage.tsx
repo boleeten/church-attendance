@@ -491,6 +491,29 @@ export function Students() {
     toast(`${ids.length}명을 삭제했습니다.`);
   };
 
+  // 같은 이름·같은 생년월일 학생이 여러 명이면 기록이 가장 많은(같으면 먼저 등록된) 한 명만 남긴다
+  const dupExtra = useMemo(() => {
+    const score = (id: string) => Object.keys(d.studentMarks).filter((k) => k.endsWith(`|${id}`)).length + d.notes.filter((n) => n.studentId === id).length * 10;
+    const byKey = new Map<string, Student[]>();
+    d.students.filter((x) => x.status !== "졸업").forEach((x) => { const k = `${x.name.trim()}|${x.birthDate ?? ""}`; byKey.set(k, [...(byKey.get(k) ?? []), x]); });
+    const extra: { s: Student; score: number }[] = [];
+    byKey.forEach((list) => {
+      if (list.length < 2) return;
+      const ranked = list.map((x, i) => ({ s: x, i, score: score(x.id) })).sort((p, q) => q.score - p.score || p.i - q.i);
+      ranked.slice(1).forEach((r) => extra.push({ s: r.s, score: r.score }));
+    });
+    return extra;
+  }, [d]);
+  const removeDuplicates = async () => {
+    const withRec = dupExtra.filter((x) => x.score > 0).length;
+    const names = [...new Set(dupExtra.map((x) => x.s.name))];
+    if (!window.confirm(`이름·생년월일이 같은 학생이 겹쳐 있습니다: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` 외 ${names.length - 5}명` : ""}\n\n학생마다 출석 기록이 가장 많은(같으면 먼저 등록된) 한 명만 남기고, 겹친 ${dupExtra.length}명을 삭제합니다.${withRec ? `\n그중 ${withRec}명에게는 출석 기록이나 심방노트가 있어 함께 지워집니다.` : "\n지워지는 학생에게는 출석 기록이 없습니다."}\n삭제하면 되돌릴 수 없습니다.`)) return;
+    const err = await deleteStudents(dupExtra.map((x) => x.s.id));
+    if (err) return toast(err, "error");
+    setSel(new Set());
+    toast(`겹친 학생 ${dupExtra.length}명을 정리했습니다.`);
+  };
+
   const rows = useMemo(() => {
     const term = q.trim().replace(/-/g, "");
     return d.students
@@ -581,6 +604,8 @@ export function Students() {
     let ok = 0;
     const unassigned: string[] = [];
     let pre = 0;
+    let updated = 0;
+    const dup: string[] = [];
     const clean = (v?: string) => (v ?? "").trim();
     for (const [rawName, sex, g, gr, no, phone, guardian, rel, birth, st] of lines) {
       const name = clean(rawName);
@@ -600,11 +625,23 @@ export function Students() {
         : nf ? d.classes.find((x) => x.grade === 0 && String(x.group) === num(g)) : d.classes.find((x) => String(x.group) === num(g) && x.grade === want && String(x.no) === num(no));
       if (!c && !isPre) unassigned.push(name); // 진급예정은 반을 나중에 정해도 된다
       if (isPre) pre++;
-      upsertStudent({ name, gender, birthDate: parseBirth(birth), classId: c ? c.id : "", status, phone: clean(phone), guardianPhone: clean(guardian), guardianRel: clean(rel) });
+      // 이미 있는 학생이면 새로 만들지 않고 덮어쓴다: 이름이 같고, 생년월일·보호자 연락처가 적혀 있으면 그것까지 같은 학생 한 명
+      const bd = parseBirth(birth);
+      const gp = clean(guardian).replace(/[^0-9]/g, "");
+      const same = d.students.filter((x) => x.status !== "졸업" && x.name.trim() === name && (!bd || !x.birthDate || x.birthDate === bd) && (!gp || !x.guardianPhone || x.guardianPhone.replace(/[^0-9]/g, "") === gp));
+      const cur = same.length === 1 ? same[0] : undefined;
+      const keep = <T,>(v: T | "" | null, old: T | undefined) => (v === "" || v === null ? old ?? v : v);
+      if (cur) {
+        upsertStudent({ ...cur, gender: keep(gender, cur.gender) as Gender | null, birthDate: keep(bd, cur.birthDate) as string, classId: c ? c.id : cur.classId, status: clean(st) || isPre || nf ? status : cur.status, phone: keep(clean(phone), cur.phone) as string, guardianPhone: keep(clean(guardian), cur.guardianPhone) as string, guardianRel: keep(clean(rel), cur.guardianRel) as string });
+        updated++;
+      } else {
+        if (same.length > 1) dup.push(name);
+        upsertStudent({ name, gender, birthDate: bd, classId: c ? c.id : "", status, phone: clean(phone), guardianPhone: clean(guardian), guardianRel: clean(rel) });
+      }
       ok++;
     }
     if (!ok) return toast("등록할 학생이 없습니다. 첫 칸에 학생 이름이 있는지 확인해 주세요.", "error");
-    toast(`${ok}명 등록${pre ? ` (진급예정 ${pre}명)` : ""}${unassigned.length ? ` · 그중 ${unassigned.length}명은 반 미배정(반 정보 없음): ${unassigned.slice(0, 3).join(", ")}${unassigned.length > 3 ? " 등" : ""} — 반 필터 '미배정'에서 확인 후 반을 지정해 주세요.` : ""}`);
+    toast(`${ok - updated}명 새로 등록 · ${updated}명 기존 정보 덮어씀${dup.length ? ` · 같은 이름이 여러 명이라 새로 추가: ${dup.slice(0, 3).join(", ")}${dup.length > 3 ? " 등" : ""}` : ""}${pre ? ` (진급예정 ${pre}명)` : ""}${unassigned.length ? ` · 그중 ${unassigned.length}명은 반 미배정(반 정보 없음): ${unassigned.slice(0, 3).join(", ")}${unassigned.length > 3 ? " 등" : ""} — 반 필터 '미배정'에서 확인 후 반을 지정해 주세요.` : ""}`);
     if (unassigned.length) { setClassId("none"); setStatus(""); }
     else if (pre) setStatus("진급예정");
   };
@@ -638,6 +675,7 @@ export function Students() {
             <Button variant="outline" size="s" disabled={!sel.size} onClick={exportWithNotes}><Icon name="download" size={14} />선택 학생 Excel (심방노트 포함)</Button>
             <Button variant="outline" size="s" className="btn-del" disabled={!sel.size} onClick={() => void graduate()}>선택 학생 졸업 처리</Button>
             {canDeleteStudent && <Button variant="outline" size="s" className="btn-del" disabled={!sel.size} onClick={() => void removeSelected()}><Icon name="trash" size={14} />선택 학생 삭제</Button>}
+            {canDeleteStudent && dupExtra.length > 0 && <Button variant="outline" size="s" className="btn-del" onClick={() => void removeDuplicates()}><Icon name="trash" size={14} />중복 학생 정리 ({dupExtra.length})</Button>}
             <Button variant="outline" size="s" onClick={exportCsv}><Icon name="download" size={14} />Excel 다운로드</Button>
             <Button variant="secondary" size="s" onClick={() => fileRef.current?.click()}>Excel/CSV 일괄 등록</Button>
             <Button variant="outline" size="s" className="btn-line" onClick={() => download("학생_일괄등록_양식.csv", toCSV([["이름", "성별", "생년월일", "그룹", "학년", "반", "학생 연락처", "보호자 연락처", "보호자 관계", "상태"], ["홍길동", "남", "2016-03-07", `${GROUPS[0]}부`, gradeShortName(GRADES[0]), 2, "010-0000-0000", "010-0000-0000", "모", ""], ["김하늘", "여", "2015-11-21", `${GROUPS[GROUPS.length - 1]}부`, gradeShortName(GRADES[1] ?? GRADES[0]), 1, "010-0000-0000", "010-0000-0000", "부", ""], ["이새봄", "여", "2017-05-02", `${GROUPS[0]}부`, gradeShortName(GRADES[0]), 1, "010-0000-0000", "010-0000-0000", "모", "진급예정"]]))}><Icon name="download" size={14} />양식 받기</Button>
