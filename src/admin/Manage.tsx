@@ -491,9 +491,9 @@ export function Students() {
     toast(`${ids.length}명을 삭제했습니다.`);
   };
 
-  // 같은 이름·같은 생년월일 학생이 여러 명이면 기록이 가장 많은(같으면 먼저 등록된) 한 명만 남긴다
+  // 같은 이름·같은 생년월일 학생이 여러 명이면 양육일지가 있는 학생을 먼저, 그다음 기록이 많은(같으면 먼저 등록된) 한 명만 남긴다
   const dupExtra = useMemo(() => {
-    const score = (id: string) => Object.keys(d.studentMarks).filter((k) => k.endsWith(`|${id}`)).length + d.notes.filter((n) => n.studentId === id).length * 10;
+    const score = (id: string) => Object.keys(d.studentMarks).filter((k) => k.endsWith(`|${id}`)).length + d.notes.filter((n) => n.studentId === id).length * 10 + (careIds.has(id) ? 100000 : 0);
     const byKey = new Map<string, Student[]>();
     d.students.filter((x) => x.status !== "졸업").forEach((x) => { const k = `${x.name.trim()}|${x.birthDate ?? ""}`; byKey.set(k, [...(byKey.get(k) ?? []), x]); });
     const extra: { s: Student; score: number }[] = [];
@@ -503,11 +503,12 @@ export function Students() {
       ranked.slice(1).forEach((r) => extra.push({ s: r.s, score: r.score }));
     });
     return extra;
-  }, [d]);
+  }, [d, careIds]);
   const removeDuplicates = async () => {
     const withRec = dupExtra.filter((x) => x.score > 0).length;
+    const withCare = dupExtra.filter((x) => careIds.has(x.s.id)).length;
     const names = [...new Set(dupExtra.map((x) => x.s.name))];
-    if (!window.confirm(`이름·생년월일이 같은 학생이 겹쳐 있습니다: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` 외 ${names.length - 5}명` : ""}\n\n학생마다 출석 기록이 가장 많은(같으면 먼저 등록된) 한 명만 남기고, 겹친 ${dupExtra.length}명을 삭제합니다.${withRec ? `\n그중 ${withRec}명에게는 출석 기록이나 심방노트가 있어 함께 지워집니다.` : "\n지워지는 학생에게는 출석 기록이 없습니다."}\n삭제하면 되돌릴 수 없습니다.`)) return;
+    if (!window.confirm(`이름·생년월일이 같은 학생이 겹쳐 있습니다: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` 외 ${names.length - 5}명` : ""}\n\n학생마다 양육일지가 있는 학생, 그다음 출석 기록이 가장 많은(같으면 먼저 등록된) 한 명만 남기고, 겹친 ${dupExtra.length}명을 삭제합니다.${withRec ? `\n그중 ${withRec}명에게는 출석 기록이나 심방노트가 있어 함께 지워집니다.` : "\n지워지는 학생에게는 출석 기록이 없습니다."}\n${withCare ? `\n주의: 같은 학생에게 양육일지가 두 개 이상 있어, 그중 ${withCare}개는 함께 지워집니다.` : ""}\n삭제하면 되돌릴 수 없습니다.`)) return;
     const err = await deleteStudents(dupExtra.map((x) => x.s.id));
     if (err) return toast(err, "error");
     setSel(new Set());
