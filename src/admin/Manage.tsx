@@ -829,10 +829,14 @@ export function Classes() {
   const count = (n: 1 | 2) => d.classes.filter((c) => c.group === n).length;
   const violations = assignmentViolations();
   const removeClass = (c: ClassRoom) => {
-    const members = d.students.filter((s) => s.classId === c.id).length;
+    // 반 카드에는 등록·새친구 학생만 세므로, 그 학생이 있을 때만 막는다
+    const members = d.students.filter((s) => s.classId === c.id && attendsClass(s.status)).length;
     if (members) return toast(`${classLabel(c)}에 학생 ${members}명이 있어 삭제할 수 없습니다. 먼저 '학생 이동'으로 다른 반에 옮겨 주세요.`, "error");
+    // 졸업·교회이동·장결자·진급예정 등 카드에 안 보이는 학생은 '반 미배정'으로 옮기고 지운다
+    const hidden = d.students.filter((s) => s.classId === c.id);
     const teachers = d.assignments.filter((a) => a.classId === c.id).length;
-    if (!window.confirm(`${classLabel(c)}을(를) 삭제할까요?${teachers ? `\n배정된 교사 ${teachers}명의 담당이 해제됩니다.` : ""}\n삭제한 반은 되돌릴 수 없습니다.`)) return;
+    if (!window.confirm(`${classLabel(c)}을(를) 삭제할까요?${teachers ? `\n배정된 교사 ${teachers}명의 담당이 해제됩니다.` : ""}${hidden.length ? `\n이 반에 기록만 남은 학생 ${hidden.length}명(${[...new Set(hidden.map((s) => s.status))].join("·")})은 '반 미배정'으로 옮겨집니다. 출석 기록은 남습니다.` : ""}\n삭제한 반은 되돌릴 수 없습니다.`)) return;
+    hidden.forEach((s) => upsertStudent({ ...s, classId: "" }));
     const err = deleteClass(c.id);
     toast(err ?? `${classLabel(c)}을(를) 삭제했습니다.`, err ? "error" : "info");
   };
