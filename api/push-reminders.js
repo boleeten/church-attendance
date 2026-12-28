@@ -196,6 +196,38 @@ export default async function handler(req, res) {
     return res.status(200).json({ sent, devices: (subs || []).length, recipients: ids.length, missed, error: lastError || undefined });
   }
 
+  // ── 캘린더: 관리자가 일정을 저장하며 '교사에게 알림'을 켰을 때 교사·부장교사 기기로 푸시 ──
+  if (body.event) {
+    const { data: me } = token ? await sb.auth.getUser(token) : { data: null };
+    if (!me?.user) return res.status(401).json({ error: "로그인이 필요합니다." });
+    const { data: actor } = await sb.from("profiles").select("roles, active").eq("id", me.user.id).single();
+    if (!actor?.active || !actor.roles.some((r) => r === "admin" || r === "super")) return res.status(403).json({ error: "관리자만 보낼 수 있습니다." });
+    const { data: ev } = await sb.from("calendar_events").select("*").eq("id", String(body.event)).single();
+    if (!ev) return res.status(404).json({ error: "일정을 찾을 수 없습니다." });
+    const [{ data: profs }, { data: assigns }] = await Promise.all([
+      sb.from("profiles").select("id, roles").eq("active", true),
+      sb.from("teacher_assignments").select("user_id"),
+    ]);
+    const hasClass = new Set((assigns || []).map((a) => a.user_id));
+    const people = (profs || []).filter((p) => p.id !== me.user.id && (p.roles || []).some((r) => r === "teacher" || r === "head"));
+    if (!people.length) return res.status(200).json({ recipients: 0, reached: 0 });
+    const baseOf = new Map(people.map((p) => [p.id, hasClass.has(p.id) || !p.roles.includes("head") ? "/t" : "/h"]));
+    const { data: subs } = await sb.from("push_subscriptions").select("user_id, endpoint, subscription").in("user_id", people.map((p) => p.id));
+    const md = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`;
+    const when = `${md(ev.start_date)}${ev.end_date !== ev.start_date ? ` ~ ${md(ev.end_date)}` : ""}${ev.start_time ? ` ${ev.start_time.slice(0, 5)}` : ""}`;
+    const reached = new Set();
+    await Promise.all((subs || []).map(async (s) => {
+      try {
+        await webpush.sendNotification(s.subscription, JSON.stringify({ title: `일정 안내: ${ev.title}`, body: `${when}${ev.place ? ` · ${ev.place}` : ""}`, url: `${baseOf.get(s.user_id)}/calendar?event=${ev.id}`, tag: `event-${ev.id}` }));
+        reached.add(s.user_id);
+      } catch (e) {
+        console.error("[event push] 전송 실패", e.statusCode, e.body || e.message);
+        if (e.statusCode === 404 || e.statusCode === 410) await sb.from("push_subscriptions").delete().match({ user_id: s.user_id, endpoint: s.endpoint });
+      }
+    }));
+    return res.status(200).json({ recipients: people.length, reached: reached.size });
+  }
+
   // ── 호출자 확인: Vercel Cron(비밀 값) 또는 로그인한 관리자 ──
   const isCron = Boolean(CRON_SECRET) && token === CRON_SECRET;
   if (!isCron) {

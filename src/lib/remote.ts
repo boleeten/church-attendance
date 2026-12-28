@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { makeThumb } from "./image";
 import { thumbPath } from "./thumb";
 import { defaultSettings } from "./seed";
-import type { CareLog, Data, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
+import type { CalendarEvent, CareLog, Data, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -74,9 +74,13 @@ function hideFor(all: Data, userId: string): Data {
   return { ...all, users: all.users.filter((u) => !hidden.has(u.id)), assignments: all.assignments.filter((a) => !hidden.has(a.userId)) };
 }
 
+/** 캘린더 일정. DB 시각 "14:00:00" 은 "14:00" 으로 맞춘다 */
+const fetchEvents = async () =>
+  (await fetchAll<CalendarEvent>("calendar_events")).map((e) => ({ ...e, startTime: e.startTime?.slice(0, 5) ?? null, endTime: e.endTime?.slice(0, 5) ?? null }));
+
 async function loadAll(): Promise<Data> {
   // 표 15개를 한 번에 동시에 요청한다 (예전에는 메세지 표 3개를 나머지가 끝난 뒤에 따로 받았다)
-  const [profiles, classes, assignments, students, sMarks, tMarks, sessions, notes, notifications, notifLogs, audits, settings, messages, receipts, comments] = await Promise.all([
+  const [profiles, classes, assignments, students, sMarks, tMarks, sessions, notes, notifications, notifLogs, audits, settings, messages, receipts, comments, events] = await Promise.all([
     fetchAll<User>("profiles"),
     fetchAll<Data["classes"][number]>("classes"),
     fetchAll<Data["assignments"][number]>("teacher_assignments"),
@@ -96,6 +100,8 @@ async function loadAll(): Promise<Data> {
     fetchAll<TeacherMessage>("teacher_messages").catch(() => [] as TeacherMessage[]),
     fetchAll<MessageReceipt>("teacher_message_recipients").catch(() => [] as MessageReceipt[]),
     fetchAll<NoteComment>("note_comments").catch(() => [] as NoteComment[]),
+    // 캘린더 표가 아직 없으면(SQL 실행 전) 빈 목록
+    fetchEvents().catch(() => [] as CalendarEvent[]),
   ]);
   const desc = <T,>(list: T[], k: keyof T) => list.sort((a, b) => String(b[k]).localeCompare(String(a[k])));
   return {
@@ -114,6 +120,7 @@ async function loadAll(): Promise<Data> {
     messages: desc(messages, "createdAt").map((m) => ({ ...m, images: m.images ?? [], links: m.links ?? [] })),
     receipts,
     comments: comments.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    events,
     // 저장된 학년도가 지난해여도 새해 첫 주일부터는 그해 학년도로 본다 (1월 첫 주일이 출석부에 나오도록)
     settings: ((x) => ({ ...x, year: Math.max(x.year, defaultSettings().year) }))({ ...defaultSettings(), ...(settings[0]?.data ?? {}) }),
   };
@@ -249,6 +256,12 @@ export const remote = {
       ready = true;
     });
     return () => { void sb!.removeChannel(ch); };
+  },
+  /** 캘린더 일정만 다시 받는다. 실패하면 null (지금 보이는 목록을 그대로 둔다) */
+  async events(): Promise<CalendarEvent[] | null> {
+    if (!sb) return null;
+    await writes;
+    return fetchEvents().catch(() => null);
   },
   /** 최근 출석 기록만 다시 받는다 (앱으로 돌아왔을 때 맞추기용) */
   async recentMarks(fromDate: string) {

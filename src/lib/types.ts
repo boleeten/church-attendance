@@ -161,6 +161,26 @@ export interface Settings {
   lastBackup: string | null;
 }
 
+/** 초등부 일정 (관리자가 등록, 교사는 보기만) */
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  /** 태그 id (lib/calendar.ts 의 EVENT_TAGS) */
+  category: string;
+  place: string | null;
+  memo: string | null;
+  startDate: string;
+  endDate: string;
+  /** "HH:MM". 비어 있으면 하루 종일 */
+  startTime: string | null;
+  endTime: string | null;
+  /** 반복으로 함께 만든 일정끼리 같은 값. 앞부분이 반복 종류다 (lib/calendar.ts 의 seriesText) */
+  seriesId?: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Data {
   version: number;
   users: User[];
@@ -182,6 +202,8 @@ export interface Data {
   /** 심방노트 대화 */
   comments?: NoteComment[];
   receipts?: MessageReceipt[];
+  /** 캘린더 일정 */
+  events?: CalendarEvent[];
   settings: Settings;
 }
 
