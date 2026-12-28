@@ -656,6 +656,7 @@ export function Students() {
         <div className="input m">
           <Icon name="search" size={16} />
           <input placeholder="이름, 학생·보호자 전화번호, 담당 교사로 검색" value={q} onChange={(e) => upd(setQ)(e.target.value)} aria-label="학생 검색" />
+          {q && <button type="button" className="search-clear" aria-label="검색어 지우기" onClick={() => upd(setQ)("")}><Icon name="x" size={16} /></button>}
         </div>
         <div className="filter-row">
           <SelectBox label="그룹" value={group} onChange={upd(setGroup)}><option value="">그룹: 전체</option><option value="1">그룹: 1부</option><option value="2">그룹: 2부</option></SelectBox>

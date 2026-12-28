@@ -850,3 +850,5 @@ table.tbl { width: 100%; border-collapse: collapse; }
   .ev-val.wrap .pk-field:first-child { flex: 1 0 100%; }
 }
 .ev-ask { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: var(--canvas); }
+.search-clear { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-right: -6px; border-radius: 50%; color: var(--muted); }
+.search-clear:hover { background: var(--neutral-soft); color: var(--text); }
