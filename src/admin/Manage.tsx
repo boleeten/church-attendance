@@ -427,7 +427,7 @@ export function StudentDetailModal({ student, onClose }: { student: Student; onC
       {notes.map((n) => (
         <div key={n.id} className="card pad col g6">
           <div className="row g8">{n.reason && <Badge tone="error">{n.reason}</Badge>}<span className="t-xs muted">{fmtDot(n.date)}</span></div>
-          <p style={{ lineHeight: 1.5 }}>{n.content || "(내용 없음)"}</p>
+          <p style={{ lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{n.content || "(내용 없음)"}</p>
           <span className="t-xs muted">{d.users.find((u) => u.id === n.authorId)?.name ?? "-"} · {fmtStamp(n.createdAt)}</span>
         </div>
       ))}

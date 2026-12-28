@@ -414,7 +414,7 @@ export function StudentDetail() {
                 <span className="t-xs muted grow">{fmtDot(n.date)}</span>
                 {st !== "wait" && <Badge tone="info">답변 완료</Badge>}
               </div>
-              <p style={{ lineHeight: 1.5 }}>{n.content || "(내용 없음)"}</p>
+              <p style={{ lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{n.content || "(내용 없음)"}</p>
               <span className="t-xs muted">{d.users.find((x) => x.id === n.authorId)?.name ?? "-"} · {fmtStamp(n.createdAt)}</span>
               <NoteThread note={n} compose />
             </div>

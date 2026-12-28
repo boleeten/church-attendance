@@ -295,7 +295,7 @@ export function Notes() {
                   <td className="num">{fmtMD(n.date)}</td>
                   <td><div className="col g2"><strong className="sb">{s?.name ?? "-"}</strong><span className="t-xs muted">{c ? classLabel(c) : ""}</span></div></td>
                   <td>{n.reason ? <Badge tone="error">{n.reason}</Badge> : <span className="muted">-</span>}</td>
-                  <td className="wraptext">{n.content || "(내용 없음)"}</td>
+                  <td className="wraptext" style={{ whiteSpace: "pre-wrap" }}>{n.content || "(내용 없음)"}</td>
                   <td>{by}</td><td className="muted num">{fmtStamp(n.createdAt)}</td>
                   {canReply && <td>{(() => { const st = noteStatus(d, n); return st === "new" ? <Badge tone="error">새 답글</Badge> : st === "done" ? <Badge tone="info">답변 완료</Badge> : <Badge>대기</Badge>; })()}</td>}
                   <td>
@@ -402,7 +402,7 @@ function NoteReplyModal({ note, info, canReply, onClose }: { note: VisitNote; in
       }
     >
       <div className="row g12"><PhotoAvatar name={s?.name ?? "?"} photo={s?.photo} /><div className="col g2 grow"><strong className="t-lg b">{s?.name}</strong><span className="muted">{c ? classLabel(c) : ""} · {fmtDot(note.date)}</span></div>{note.reason && <Badge tone="error">{note.reason}</Badge>}</div>
-      <p className="card pad" style={{ lineHeight: 1.6, background: "var(--canvas)" }}>{note.content || "(내용 없음)"}</p>
+      <p className="card pad" style={{ lineHeight: 1.6, background: "var(--canvas)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note.content || "(내용 없음)"}</p>
       <span className="t-xs muted">{by} · {fmtStamp(note.createdAt)}</span>
       {canReply && <NoteThread note={note} />}
       {canReply ? (
