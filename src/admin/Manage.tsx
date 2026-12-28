@@ -630,14 +630,16 @@ export function Students() {
       // 이미 있는 학생이면 새로 만들지 않고 덮어쓴다: 이름이 같고, 생년월일·보호자 연락처가 적혀 있으면 그것까지 같은 학생 한 명
       const bd = parseBirth(birth);
       const gp = clean(guardian).replace(/[^0-9]/g, "");
-      const same = d.students.filter((x) => x.status !== "졸업" && x.name.trim() === name && (!bd || !x.birthDate || x.birthDate === bd) && (!gp || !x.guardianPhone || x.guardianPhone.replace(/[^0-9]/g, "") === gp));
-      const cur = same.length === 1 ? same[0] : undefined;
+      // 같은 이름이 한 명이면 그 학생(생년월일·연락처가 달라도 덮어씀). 여러 명이면 생년월일·보호자 연락처로 고르고, 그래도 못 고르면 새로 추가
+      const named = d.students.filter((x) => x.status !== "졸업" && x.name.trim() === name);
+      const same = named.length > 1 ? named.filter((x) => (!bd || x.birthDate === bd) && (!gp || x.guardianPhone.replace(/[^0-9]/g, "") === gp)) : named;
+      const cur = same.length === 1 && (named.length === 1 || bd || gp) ? same[0] : undefined;
       const keep = <T,>(v: T | "" | null, old: T | undefined) => (v === "" || v === null ? old ?? v : v);
       if (cur) {
         upsertStudent({ ...cur, gender: keep(gender, cur.gender) as Gender | null, birthDate: keep(bd, cur.birthDate) as string, classId: c ? c.id : cur.classId, status: clean(st) || isPre || nf ? status : cur.status, phone: keep(clean(phone), cur.phone) as string, guardianPhone: keep(clean(guardian), cur.guardianPhone) as string, guardianRel: keep(clean(rel), cur.guardianRel) as string });
         updated++;
       } else {
-        if (same.length > 1) dup.push(name);
+        if (named.length > 1) dup.push(name);
         upsertStudent({ name, gender, birthDate: bd, classId: c ? c.id : "", status, phone: clean(phone), guardianPhone: clean(guardian), guardianRel: clean(rel) });
       }
       ok++;
