@@ -9,12 +9,16 @@ export const pctText = (v: number | null) => (v === null ? "-" : `${v}%`);
 /** 올해 1월 첫 주일부터 이번 주일까지 */
 export const yearSundays = (d: Data) => sundaysOfYear(d.settings.year, currentSunday());
 
-export const roster = (d: Data, classId: string): Student[] => d.students.filter((s) => s.classId === classId && attendsClass(s.status)).sort((a, b) => a.name.localeCompare(b.name, "ko"));
+/** 새친구반에 배정된 장결자: 상태는 '장결자'로 두되 새친구반 명단·출석부에 넣는다 (장결자반에는 넣지 않음) */
+export const longInNewFriend = (d: Data, s: Student) => s.status === "장결자" && d.classes.find((c) => c.id === s.classId)?.grade === 0;
+/** 반 명단·출석부에 들어가는 학생 */
+export const inRoster = (d: Data, s: Student) => attendsClass(s.status) || longInNewFriend(d, s);
+export const roster = (d: Data, classId: string): Student[] => d.students.filter((s) => s.classId === classId && inRoster(d, s)).sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
 /** 재적 학생(등록) */
 export const activeStudents = (d: Data) => d.students.filter((s) => isEnrolled(s.status));
 /** 출석을 체크하는 학생(등록 + 새친구) */
-export const attendingStudents = (d: Data) => d.students.filter((s) => attendsClass(s.status));
+export const attendingStudents = (d: Data) => d.students.filter((s) => inRoster(d, s));
 
 export interface Summary {
   total: number;

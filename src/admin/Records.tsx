@@ -78,7 +78,7 @@ export function StudentAttendance() {
   const classes = d.classes.filter((c) => (!group || String(c.group) === group) && (!grade || String(c.grade) === grade));
   const classIds = new Set(classes.map((c) => c.id));
   // 장결자는 평소 출석부에 없으니, 체크했을 때만 장결자만 따로 보여 준다
-  const longAbsent = d.students.filter((s) => s.status === "장결자");
+  const longAbsent = d.students.filter((s) => s.status === "장결자" && d.classes.find((c) => c.id === s.classId)?.grade !== 0);
   const rows = (longOnly ? longAbsent : students)
     .filter((s) => classIds.has(s.classId) && (!streakOnly || (streaks.get(s.id) ?? consecutiveAbsences(d.studentMarks, s.id, dates).count) >= 2))
     .sort((a, b) => a.classId.localeCompare(b.classId) || a.name.localeCompare(b.name, "ko"));

@@ -345,7 +345,7 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
           </div>
         </div>
         <div className="field"><label>생년월일</label><div className="input m"><input type="date" value={f.birthDate ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set("birthDate", e.target.value || null)} aria-label="생년월일" /></div></div>
-        <div className="field"><label>{f.status === "장결자" ? "원래 반 (복귀할 반)" : f.status === "진급예정" ? `${d.settings.year + 1}학년도에 들어갈 반` : "반"}</label>
+        <div className="field"><label>{f.status === "장결자" && !newClass ? "원래 반 (복귀할 반)" : f.status === "진급예정" ? `${d.settings.year + 1}학년도에 들어갈 반` : "반"}</label>
           <SelectBox label="반" value={f.classId} onChange={pickClass}>
             <option value="">반 미배정</option>
             {d.classes.filter((c) => f.status !== "진급예정" || c.grade === GRADES[0]).map((c) => <option key={c.id} value={c.id}>{classLabel(c)} (현재 {classCount(c.id)}명)</option>)}
@@ -353,7 +353,7 @@ function StudentForm({ student, onClose }: { student: Student | null; onClose: (
         </div>
         <div className="field"><label>상태</label>
           <SelectBox label="상태" value={statusForClass(f.classId, f.status)} onChange={(v) => pickStatus(v as StudentStatus)}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</SelectBox>
-          {newClass ? <span className="t-xs muted">{f.status === "새친구" ? `${classLabel(newClass)}으로 ${student ? "저장" : "등록"}됩니다. 다른 부 학생이면 반에서 바꿔 주세요` : "새친구반 학생은 '새친구' 상태가 됩니다"}</span> : f.status === "새친구" ? <span className="t-xs muted">새친구반이 아니면 '등록' 상태가 됩니다</span> : f.status === "진급예정" ? <span className="t-xs muted">{d.settings.year + 1}학년도 전환 때까지 출석부·통계·교사 화면에 나오지 않습니다. 반은 나중에 정해도 됩니다</span> : null}
+          {newClass && f.status === "장결자" ? <span className="t-xs muted">상태는 '장결자'로 두고 {classLabel(newClass)} 명단·출석부에 넣습니다</span> : newClass ? <span className="t-xs muted">{f.status === "새친구" ? `${classLabel(newClass)}으로 ${student ? "저장" : "등록"}됩니다. 다른 부 학생이면 반에서 바꿔 주세요` : "새친구반 학생은 '새친구' 상태가 됩니다"}</span> : f.status === "새친구" ? <span className="t-xs muted">새친구반이 아니면 '등록' 상태가 됩니다</span> : f.status === "진급예정" ? <span className="t-xs muted">{d.settings.year + 1}학년도 전환 때까지 출석부·통계·교사 화면에 나오지 않습니다. 반은 나중에 정해도 됩니다</span> : null}
         </div>
         {inp("학생 연락처", "phone", "010-0000-0000")}
         {inp("보호자 연락처", "guardianPhone", "010-0000-0000")}
@@ -524,8 +524,9 @@ export function Students() {
         if (group && String(c?.group) !== group) return false;
         if (grade && String(c?.grade) !== grade) return false;
         const lg = longGroupOf(classId);
-        if (lg && (s.status !== "장결자" || c?.group !== lg)) return false;
-        if (classId === "none" ? !!c : classId && !lg && (s.classId !== classId || s.status === "장결자")) return false;
+        const lnf = s.status === "장결자" && c?.grade === 0;
+        if (lg && (s.status !== "장결자" || lnf || c?.group !== lg)) return false;
+        if (classId === "none" ? !!c : classId && !lg && (s.classId !== classId || (s.status === "장결자" && !lnf))) return false;
         if (status ? s.status !== status : s.status === "졸업" || s.status === "진급예정") return false; // 졸업생·진급예정은 상태 필터에서 골랐을 때만 보인다
         const m = d.studentMarks[`${date}|${s.id}`];
         if (mark && (mark === "U" ? !!m : m !== mark)) return false;
@@ -697,8 +698,8 @@ export function Students() {
                   <td><span className="row g8"><PhotoAvatar name={s.name} photo={s.photo} size={40} /><strong className="sb">{s.name}</strong>{careIds.has(s.id) && <Badge tone="info">양육</Badge>}{readyIds.has(s.id) && <Badge tone="warning">반 배정 대상</Badge>}</span></td>
                   <td>{s.gender ?? "-"}</td>
                   <td className="num">{fmtBirth(s.birthDate) || "-"}</td>
-                  <td>{c ? `${c.group}부` : "-"}</td><td>{c ? (c.grade ? gradeName(c.grade) : "새친구") : "-"}</td><td>{s.status === "장결자" ? <span className="col"><span className="sb c-warning">장결자반</span>{c && <span className="t-xs muted">원래 {c.no}반</span>}</span> : c ? (c.grade ? `${c.no}반` : "새친구반") : <span className="sb c-warning">미배정</span>}</td>
-                  <td>{s.status === "장결자" || s.status === "진급예정" ? "-" : teacher}</td>
+                  <td>{c ? `${c.group}부` : "-"}</td><td>{c ? (c.grade ? gradeName(c.grade) : "새친구") : "-"}</td><td>{s.status === "장결자" && c?.grade !== 0 ? <span className="col"><span className="sb c-warning">장결자반</span>{c && <span className="t-xs muted">원래 {c.no}반</span>}</span> : c ? (c.grade ? `${c.no}반` : "새친구반") : <span className="sb c-warning">미배정</span>}</td>
+                  <td>{(s.status === "장결자" && c?.grade !== 0) || s.status === "진급예정" ? "-" : teacher}</td>
                   <td className="num">{s.phone || "-"}</td><td className="num">{s.guardianPhone || "-"}</td>
                   <td><Badge tone={statusTone(s.status)}>{s.status}</Badge></td>
                   <td className="sb num">{pctText(personRate(d.studentMarks, s.id, dates).rate)}</td>
@@ -720,7 +721,7 @@ export function Students() {
             {d.classes.map((c) => <option key={c.id} value={c.id}>{classLabel(c)} (현재 {classCount(c.id)}명)</option>)}
             {GROUPS.map((g) => <option key={g} value={longClassId(g)}>{longLabel(g)} (교사 배정 없음)</option>)}
           </SelectBox>
-          <Note>반을 옮겨도 이전 출석 기록과 심방노트는 보존됩니다. 장결자반으로 옮기면 상태가 '장결자'가 되고, 장결자반에서 일반 반으로 옮기면 '등록'으로 돌아옵니다.</Note>
+          <Note>반을 옮겨도 이전 출석 기록과 심방노트는 보존됩니다. 장결자반으로 옮기면 상태가 '장결자'가 되고, 장결자반에서 일반 반으로 옮기면 '등록'으로 돌아옵니다. 장결자를 새친구반으로 옮기면 상태는 '장결자'로 두고 새친구반 명단에 들어갑니다.</Note>
         </Modal>
       )}
     </Page>
@@ -830,7 +831,7 @@ export function Classes() {
   const violations = assignmentViolations();
   const removeClass = (c: ClassRoom) => {
     // 반 카드에는 등록·새친구 학생만 세므로, 그 학생이 있을 때만 막는다
-    const members = d.students.filter((s) => s.classId === c.id && attendsClass(s.status)).length;
+    const members = d.students.filter((s) => s.classId === c.id && (attendsClass(s.status) || (c.grade === 0 && s.status === "장결자"))).length;
     if (members) return toast(`${classLabel(c)}에 학생 ${members}명이 있어 삭제할 수 없습니다. 먼저 '학생 이동'으로 다른 반에 옮겨 주세요.`, "error");
     // 졸업·교회이동·장결자·진급예정 등 카드에 안 보이는 학생은 '반 미배정'으로 옮기고 지운다
     const hidden = d.students.filter((s) => s.classId === c.id);

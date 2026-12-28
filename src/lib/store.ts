@@ -711,7 +711,8 @@ export function upsertStudent(input: Omit<Student, "id"> & { id?: string }) {
 }
 
 export function classCount(classId: string) {
-  return data.students.filter((s) => s.classId === classId && attendsClass(s.status)).length;
+  const nf = data.classes.find((c) => c.id === classId)?.grade === 0;
+  return data.students.filter((s) => s.classId === classId && (attendsClass(s.status) || (nf && s.status === "장결자"))).length;
 }
 
 /** 장결자반: 부마다 하나. 따로 반을 만들지 않고 상태가 '장결자'인 학생을 그 부의 장결자반으로 본다.
@@ -728,7 +729,8 @@ export function moveStudents(ids: string[], classId: string): string | null {
     const other = picked.filter((s) => data.classes.find((x) => x.id === s.classId)?.group !== lg);
     if (other.length) return `${other.map((s) => s.name).slice(0, 3).join(", ")} 학생은 ${lg}부 학생이 아니라 ${longLabel(lg)}으로 옮길 수 없습니다.`;
     for (const s of picked.filter((x) => x.status !== "장결자")) {
-      audit("장결자반 이동", s.name, s.status, longLabel(lg));
+      // 새친구반 학생은 새친구반 명단에 남은 채 상태만 '장결자'가 된다
+      audit("장결자반 이동", s.name, s.status, data.classes.find((c) => c.id === s.classId)?.grade === 0 ? "장결자 (새친구반 유지)" : longLabel(lg));
       s.status = "장결자";
       remote.upsert("students", s);
     }
@@ -741,7 +743,9 @@ export function moveStudents(ids: string[], classId: string): string | null {
   const moving = data.students.filter((s) => ids.includes(s.id) && (s.classId !== classId || s.status === "장결자"));
   for (const s of moving) {
     const from = data.classes.find((x) => x.id === s.classId);
-    if (s.status === "장결자") {
+    if (s.status === "장결자" && c.grade === 0) {
+      audit("반 이동", s.name, from ? longLabel(from.group) : "장결자반", `${classLabel(c)} (장결자 유지)`);
+    } else if (s.status === "장결자") {
       audit("장결자반 복귀", s.name, from ? longLabel(from.group) : "장결자반", classLabel(c));
       s.status = "등록";
     } else audit("반 이동", s.name, from ? classLabel(from) : "-", classLabel(c));
