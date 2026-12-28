@@ -41,6 +41,8 @@ export function Calendar() {
   const [dayList, setDayList] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ text: string; evs: CalendarEvent[] } | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
+  /** 모바일: 날짜를 고르면 그날 일정만, 아니면 그 달 일정 모두 */
+  const [only, setOnly] = useState(false);
   useEffect(() => { void refreshEvents(); }, []);
   useEffect(() => {
     if (!undo) return;
@@ -49,7 +51,7 @@ export function Calendar() {
   }, [undo]);
 
   const pick = (day: string) => { setPicked(day); setMonth(monthOf(day)); };
-  const move = (n: 1 | -1) => pick(firstPick(addMonths(month, n)));
+  const move = (n: 1 | -1) => { pick(firstPick(addMonths(month, n))); setOnly(false); };
   const openEvent = (e: CalendarEvent, at?: Rect) => {
     setDayList(null);
     if (canEdit) setEdit({ id: e.id, init: toInput(e), at });
@@ -86,14 +88,27 @@ export function Calendar() {
         </section>
       ) : (
         <div className="col g16 cal-mobile">
-          <PeriodNav title={monthTitle(month)} unit="달" onMove={move} onToday={() => pick(today)} />
-          <MonthDots d={d} month={month} picked={picked} onPick={pick} onMonth={move} />
-          <h2 className="t-base b">{dayTitle(picked)}</h2>
-          {canEdit && <QuickAdd day={picked} onAdded={setFresh} />}
-          <div className="card list">
-            {eventsOn(d, picked).length === 0 && <p className="muted" style={{ textAlign: "center", padding: 20 }}>일정이 없습니다.</p>}
-            {eventsOn(d, picked).map((e) => <EventRow key={e.id} e={e} onOpen={() => openEvent(e)} hint={canEdit && e.id === fresh ? "눌러서 시간·태그·반복 넣기" : undefined} />)}
-          </div>
+          <PeriodNav title={monthTitle(month)} unit="달" onMove={move} onToday={() => { pick(today); setOnly(false); }} />
+          <MonthDots d={d} month={month} picked={only ? picked : ""} onPick={(day) => { if (only && day === picked) return setOnly(false); pick(day); setOnly(true); }} onMonth={move} />
+          {only ? (
+            <>
+              <div className="row g8">
+                <h2 className="t-base b grow">{dayTitle(picked)}</h2>
+                <button type="button" className="link t-sm" onClick={() => setOnly(false)}>{+month.slice(5)}월 일정 모두 보기</button>
+              </div>
+              {canEdit && <QuickAdd day={picked} onAdded={setFresh} />}
+              <div className="card list">
+                {eventsOn(d, picked).length === 0 && <p className="muted" style={{ textAlign: "center", padding: 20 }}>일정이 없습니다.</p>}
+                {eventsOn(d, picked).map((e) => <EventRow key={e.id} e={e} onOpen={() => openEvent(e)} hint={canEdit && e.id === fresh ? "눌러서 시간·태그·반복 넣기" : undefined} />)}
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="t-base b">{+month.slice(5)}월 일정 모두 <span className="muted">{listed}개</span></h2>
+              {canEdit && <p className="t-xs muted" style={{ margin: "-8px 0 0" }}>날짜를 누르면 그날 일정만 보고, 바로 추가할 수 있습니다.</p>}
+              <MonthList d={d} month={month} onOpen={openEvent} />
+            </>
+          )}
         </div>
       )}
       {dayList && (
