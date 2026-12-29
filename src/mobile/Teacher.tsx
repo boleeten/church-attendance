@@ -620,7 +620,7 @@ function TeacherFaces() {
               <div key={u.id} className="face">
                 <PhotoAvatar name={u.name} photo={u.photo} phone={u.phone} size={56} always />
                 <span className="t-xs sb ellipsis">{u.name}</span>
-                {u.title && <span className="t-xs muted ellipsis">{u.title}</span>}
+                {u.title && u.title !== "목사님" && <span className="t-xs muted ellipsis">{u.title}</span>}
               </div>
             ))}
           </div>}
