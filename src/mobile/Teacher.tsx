@@ -578,8 +578,11 @@ function MyPhoneRow() {
 }
 
 /** 교사 홈 맨 아래: 목사님·행정팀과 1부·2부 교사(반이 없는 교사 포함)의 사진과 이름, 4열 */
+const FOLD_KEY = "ca-faces-folded";
 function TeacherFaces() {
   const d = useData();
+  // 접은 부는 이 기기에 기억한다
+  const [folded, setFolded] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) ?? "[]"); } catch { return []; } });
   const all = d.users
     .filter((u) => u.active)
     .sort((a, b) => Number(b.roles.includes("owner")) - Number(a.roles.includes("owner")) || Number(b.roles.includes("head")) - Number(a.roles.includes("head")) || a.name.localeCompare(b.name, "ko"));
@@ -589,15 +592,29 @@ function TeacherFaces() {
     ...([1, 2] as const).map((g) => ({ key: String(g), title: `${g}부 교사`, list: all.filter((u) => teaches(u) && u.group === g) })),
   ].filter((x) => x.list.length);
   if (!groups.length) return null;
+  const toggle = (key: string) => setFolded((x) => {
+    const next = x.includes(key) ? x.filter((k) => k !== key) : [...x, key];
+    localStorage.setItem(FOLD_KEY, JSON.stringify(next));
+    return next;
+  });
   return (
     <>
-      {groups.map(({ key, title, list }) => (
+      {groups.map(({ key, title, list }) => {
+        const canFold = key !== "staff";
+        const shut = canFold && folded.includes(key);
+        return (
         <section key={key} className="col g12">
           <div className="row between">
-            <h2 className="t-base b">{title}</h2>
+            {canFold ? (
+              <button type="button" className="row g6 fold-head" aria-expanded={!shut} onClick={() => toggle(key)}>
+                <h2 className="t-base b">{title}</h2>
+                <span className={`care-caret${shut ? "" : " open"}`} aria-hidden><Icon name="down" size={16} /></span>
+                <span className="t-xs muted">{shut ? "펼치기" : "접기"}</span>
+              </button>
+            ) : <h2 className="t-base b">{title}</h2>}
             <strong className="c-primary">{list.length}명</strong>
           </div>
-          <div className="card pad faces">
+          {!shut && <div className="card pad faces">
             {list.map((u) => (
               <div key={u.id} className="face">
                 <PhotoAvatar name={u.name} photo={u.photo} size={56} />
@@ -605,9 +622,10 @@ function TeacherFaces() {
                 {u.title && <span className="t-xs muted ellipsis">{u.title}</span>}
               </div>
             ))}
-          </div>
+          </div>}
         </section>
-      ))}
+        );
+      })}
     </>
   );
 }

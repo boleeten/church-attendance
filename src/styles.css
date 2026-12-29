@@ -855,3 +855,4 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 8px; }
 .face { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .face > span { max-width: 100%; text-align: center; }
+.fold-head { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; align-items: center; }
