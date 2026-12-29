@@ -862,3 +862,5 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .faces-sec + .faces-sec { margin-top: 20px; }
 /* 교사 홈: 위 카드와 첫 교사 묶음 사이를 넓게 */
 .faces-sec:not(.faces-sec + .faces-sec) { margin-top: 16px; }
+/* 교사 홈: 마지막 교사 묶음 아래 여백 */
+.faces-sec:last-of-type { margin-bottom: 24px; }
