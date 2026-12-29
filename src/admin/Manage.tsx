@@ -1227,6 +1227,7 @@ export function Teachers() {
   const [q, setQ] = useState("");
   const [group, setGroup] = useState("");
   const [role, setRole] = useState("");
+  const [state, setState] = useState("active"); // 기본은 활성 계정만
   const [edit, setEdit] = useState<User | null | "new">(null);
   const [temp, setTemp] = useState<{ id: string; pw: string } | null>(null);
   const [importRows, setImportRows] = useState<TeacherRow[] | null>(null);
@@ -1248,7 +1249,7 @@ export function Teachers() {
   };
   const list = d.users
     .filter((u) => u.roles.includes("teacher") || u.roles.includes("head"))
-    .filter((u) => (!q.trim() || u.name.includes(q.trim()) || u.loginId.includes(q.trim())) && (!group || String(u.group) === group) && (!role || u.roles.includes(role as Role)))
+    .filter((u) => (!q.trim() || u.name.includes(q.trim()) || u.loginId.includes(q.trim())) && (!group || String(u.group) === group) && (!role || u.roles.includes(role as Role)) && (!state || (state === "active") === u.active))
     .sort((a, b) => (a.group ?? 9) - (b.group ?? 9) || Number(b.roles.includes("head")) - Number(a.roles.includes("head")) || a.name.localeCompare(b.name, "ko"));
   const doReset = async (u: User) => {
     if (!window.confirm(`${u.name}(${u.loginId}) 계정의 비밀번호를 초기화할까요?`)) return;
@@ -1262,6 +1263,7 @@ export function Teachers() {
         <div className="row g8 wrap">
           <div className="input m grow" style={{ minWidth: 220 }}><Icon name="search" size={18} /><input placeholder="교사 이름, 아이디 검색" value={q} onChange={(e) => setQ(e.target.value)} aria-label="교사 검색" /></div>
           <SelectBox label="그룹" value={group} onChange={setGroup}><option value="">그룹: 전체</option>{GROUPS.map((x) => <option key={x} value={x}>{x}부</option>)}</SelectBox>
+          <SelectBox label="계정 상태" value={state} onChange={setState}><option value="active">활성</option><option value="inactive">비활성</option><option value="">상태: 전체</option></SelectBox>
           <SelectBox label="역할" value={role} onChange={setRole}><option value="">역할: 전체</option><option value="teacher">교사</option><option value="head">부장교사</option><option value="admin">일반 관리자</option><option value="super">최고 관리자</option></SelectBox>
           <Button variant="secondary" onClick={() => teacherFile.current?.click()}>Excel/CSV 일괄 등록</Button>
           <Button variant="outline" className="btn-line" onClick={() => download("교사_일괄등록_양식.csv", toCSV(TEACHER_TEMPLATE))}><Icon name="download" size={16} />양식 받기</Button>
