@@ -856,5 +856,5 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .face { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .face > span { max-width: 100%; text-align: center; }
 .fold-head { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; align-items: center; }
-.photo-none { display: flex; justify-content: center; padding: 24px 0; }
+.photo-none { display: flex; flex-direction: column; align-items: center; padding: 24px 0; }
 .photo-tel { text-decoration: none; }

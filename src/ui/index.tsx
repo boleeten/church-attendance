@@ -93,10 +93,10 @@ export function Avatar({ name, photo, size = 44 }: { name: string; photo?: strin
 }
 
 /** 사진이 있으면 누를 수 있는 아바타. 누르면 사진을 크게 보여 준다. (관리자 화면의 학생 이름 앞) */
-export function PhotoAvatar({ name, photo, size = 44, phone }: { name: string; photo?: string; size?: number; phone?: string }) {
+export function PhotoAvatar({ name, photo, size = 44, phone, always }: { name: string; photo?: string; size?: number; phone?: string; always?: boolean }) {
   const [open, setOpen] = useState(false);
   // 사진이 없어도 전화번호가 있으면 눌러서 전화번호를 볼 수 있게 한다
-  if (!photo && !phone) return <Avatar name={name} size={size} />;
+  if (!photo && !phone && !always) return <Avatar name={name} size={size} />;
   return (
     <>
       <button type="button" className="avatar-btn" aria-label={`${name} 사진 크게 보기`} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
@@ -117,7 +117,7 @@ function PhotoViewer({ name, photo, phone, onClose }: { name: string; photo?: st
   return (
     <div className="backdrop mid" style={{ zIndex: 60 }} onClick={(e) => { e.stopPropagation(); onClose(); }}>
       <div className="photo-view" role="dialog" aria-modal="true" aria-label={`${name} 사진`} onClick={(e) => e.stopPropagation()}>
-        {photo ? <img src={photo} alt={`${name} 사진`} /> : <div className="photo-none"><Avatar name={name} size={120} /></div>}
+        {photo ? <img src={photo} alt={`${name} 사진`} /> : <div className="photo-none col g12"><Avatar name={name} size={120} /><span className="muted">사진을 입력하지 않았어요</span></div>}
         <div className="row between g8">
           <span className="row g12 grow" style={{ minWidth: 0, flexWrap: "wrap" }}>
             <strong className="t-lg b">{name}</strong>

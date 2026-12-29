@@ -587,10 +587,11 @@ function TeacherFaces() {
     .filter((u) => u.active)
     .sort((a, b) => Number(b.roles.includes("owner")) - Number(a.roles.includes("owner")) || Number(b.roles.includes("head")) - Number(a.roles.includes("head")) || a.name.localeCompare(b.name, "ko"));
   const teaches = (u: (typeof all)[number]) => (u.roles.includes("teacher") || u.roles.includes("head")) && (u.group === 1 || u.group === 2);
-  const groups = [
-    { key: "staff", title: "교역자·행정팀", list: all.filter((u) => !teaches(u)) },
-    ...([1, 2] as const).map((g) => ({ key: String(g), title: `${g}부 교사`, list: all.filter((u) => teaches(u) && u.group === g) })),
-  ].filter((x) => x.list.length);
+  // 교역자·행정팀(1부·2부 교사가 아닌 계정)은 1부 교사 맨 앞에 둔다
+  const staff = all.filter((u) => !teaches(u));
+  const groups = ([1, 2] as const)
+    .map((g) => ({ key: String(g), title: `${g}부 교사`, list: [...(g === 1 ? staff : []), ...all.filter((u) => teaches(u) && u.group === g)] }))
+    .filter((x) => x.list.length);
   if (!groups.length) return null;
   const toggle = (key: string) => setFolded((x) => {
     const next = x.includes(key) ? x.filter((k) => k !== key) : [...x, key];
@@ -600,7 +601,7 @@ function TeacherFaces() {
   return (
     <>
       {groups.map(({ key, title, list }) => {
-        const canFold = key !== "staff";
+        const canFold = true;
         const shut = canFold && folded.includes(key);
         return (
         <section key={key} className="col g12">
@@ -617,7 +618,7 @@ function TeacherFaces() {
           {!shut && <div className="card pad faces">
             {list.map((u) => (
               <div key={u.id} className="face">
-                <PhotoAvatar name={u.name} photo={u.photo} phone={u.phone} size={56} />
+                <PhotoAvatar name={u.name} photo={u.photo} phone={u.phone} size={56} always />
                 <span className="t-xs sb ellipsis">{u.name}</span>
                 {u.title && <span className="t-xs muted ellipsis">{u.title}</span>}
               </div>
