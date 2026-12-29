@@ -4,7 +4,7 @@ import { addWeeks, currentSunday, todayISO, fmtBirth, fmtDateTimeKo, fmtDot, fmt
 import { enablePush, pushPermission, sendTestNotification } from "../lib/push";
 import { toast } from "../lib/remote";
 import { classSummary, consecutiveAbsences, monthBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, groupTeachers, personRate, pctText, roster, teacherDuty, teacherSummary, yearSundays } from "../lib/stats";
-import { classLabel, logout, markAllRead, markRead, setPushAllowed, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
+import { classLabel, logout, markAllRead, markRead, setPushAllowed, setUserPhone, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
 import type { Gender, Student } from "../lib/types";
 import { Avatar, Badge, Button, Icon, MarkDot, Note, Progress, Sheet } from "../ui";
 import { PhotoCropper, photoKB } from "../ui/PhotoCropper";
@@ -17,6 +17,7 @@ import { formatPhone } from "../lib/phone";
 import { noteStatus } from "../lib/notes";
 import { NoteThread } from "../ui/NoteThread";
 import { CareLogSection } from "../ui/CareLog";
+import { UserAvatar, UserPhotoButtons } from "../ui/UserPhoto";
 import { BUILD_TIME, checkAndReload } from "../lib/update";
 import { DateDial } from "../ui/DateDial";
 import { InstallGuide } from "../ui/InstallGuide";
@@ -121,6 +122,7 @@ function StaffHome() {
           );
         })}
       </div>
+      <MeFooter />
     </div>
   );
 }
@@ -209,6 +211,7 @@ export function TeacherHome() {
           ))}
         </div>
         <MonthEvents base="/t" />
+        <MeFooter />
       </div>
       <MessagePopup base="/t" />
     </Phone>
@@ -541,6 +544,54 @@ export function StudentDetail() {
   );
 }
 
+/** 내 정보 › 전화번호 (본인이 직접 등록·수정) */
+function MyPhoneRow() {
+  const u = useMe()!;
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState(u.phone ?? "");
+  const save = () => {
+    const err = setUserPhone(u.id, formatPhone(v));
+    if (err) return toast(err, "error");
+    toast(v.trim() ? "전화번호를 저장했습니다." : "전화번호를 지웠습니다.");
+    setOpen(false);
+  };
+  return (
+    <>
+      <button type="button" className="menu-row" onClick={() => { setV(u.phone ?? ""); setOpen(true); }}>
+        <Icon name="phone" /><span className="grow sb">전화번호</span><span className="t-xs muted num">{u.phone || "미등록"}</span><Icon name="right" size={16} />
+      </button>
+      {open && (
+        <Sheet onClose={() => setOpen(false)}>
+          <form className="col g12" onSubmit={(e) => { e.preventDefault(); save(); }}>
+            <h2 className="t-lg b">전화번호</h2>
+            <div className="input m"><input inputMode="tel" value={v} onChange={(e) => setV(e.target.value)} placeholder="010-1234-5678" aria-label="전화번호" autoFocus /></div>
+            <p className="t-xs muted">교사 관리 화면에서 관리자가 볼 수 있습니다.</p>
+            <div className="row g8">
+              <Button type="button" variant="outline" block onClick={() => setOpen(false)}>취소</Button>
+              <Button type="submit" block>저장</Button>
+            </div>
+          </form>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/** 교사 홈 맨 아래: 로그인한 교사의 얼굴과 이름 */
+function MeFooter() {
+  const u = useMe()!;
+  return (
+    <Link to="/t/me" className="row g12 me-foot">
+      <Avatar name={u.name} photo={u.photo} size={40} />
+      <span className="col g2 grow">
+        <strong className="t-base sb">{u.name} 선생님</strong>
+        <span className="t-xs muted">{u.photo ? "내 정보" : "내 정보에서 사진을 등록할 수 있어요"}</span>
+      </span>
+      <Icon name="right" size={16} />
+    </Link>
+  );
+}
+
 export function MyInfo({ base }: { base: "/t" | "/h" }) {
   const d = useData();
   const u = useMe()!;
@@ -565,10 +616,11 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
       <AppBar title="내 정보" />
       <div className="mbody">
         <div className="card pad row g16">
-          <Avatar name={u.name} size={64} />
+          <UserAvatar user={u} size={64} />
           <div className="col g6">
             <strong className="t-lg b">{u.name}</strong>
             <span className="t-xs muted">아이디 {u.loginId}</span>
+            <UserPhotoButtons user={u} />
             <div className="row g6 wrap">
               {base === "/t" ? <ClassPicker /> : <Badge tone="info">{u.group}부 부장교사</Badge>}
               {u.roles.includes("super") && <Badge tone="warning">최고 관리자</Badge>}
@@ -595,6 +647,7 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
               <Icon name="refresh" /><span className="grow sb">{g}부 담당 반으로 이동</span><Icon name="right" size={16} />
             </button>
           ))}
+          <MyPhoneRow />
           <InboxMenuRow base={base} />
           <button type="button" className="menu-row" onClick={() => setSheet("pw")}><Icon name="lock" /><span className="grow sb">비밀번호 변경</span><Icon name="right" size={16} /></button>
           <button type="button" className="menu-row" onClick={askPush}><Icon name="bell" /><span className="grow sb">푸시 알림</span><Badge tone={pushOn ? "success" : "neutral"}>{pushOn ? "허용됨" : "미허용"}</Badge></button>

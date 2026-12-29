@@ -4,6 +4,7 @@ import { lastPastorReply, threadText } from "../lib/notes";
 import { saveCareLogs, useCareLogIds } from "../lib/careLog";
 import { CARE_TEMPLATE_HEAD, careTemplateRows, parseCareCsv, type CareImport } from "../lib/careImport";
 import { CareLogSection } from "../ui/CareLog";
+import { UserPhotoButtons } from "../ui/UserPhoto";
 
 /** 양육일지 일괄 등록·양식 버튼 표시 여부 (잠시 숨김. 다시 보이려면 true) */
 const SHOW_CARE_UPLOAD = false;
@@ -13,7 +14,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { currentSunday, todayISO, fmtBirth, parseBirth, fmtDot, fmtMD, fmtRelDay, fmtStamp, fmtTime12 } from "../lib/date";
 import { toast } from "../lib/remote";
 import { activeStudents, monthBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, classSummary, consecutiveAbsences, download, groupTeachers, homeroomName, parseCSV, pctText, personRate, roster, studentsSummary, teacherDuty, teacherSummary, toCSV, yearSundays, type Summary } from "../lib/stats";
-import { audit, deleteStudent, deleteStudents, graduateStudents, statusForClass, longClassId, longGroupOf, longLabel, accountClasses, accountRecords, addClass, assignmentViolations, sameGroupClass, canDeleteAccounts, deleteAccount, deleteClass, canManageAccount, getData, canResetPassword, classCount, classLabel, classShort, moveStudents, resetPassword, sendStudentReminders, setAssignment, setUserActive, upsertStudent, upsertUser, useData, useMe } from "../lib/store";
+import { audit, deleteStudent, deleteStudents, graduateStudents, statusForClass, longClassId, longGroupOf, longLabel, accountClasses, accountRecords, addClass, assignmentViolations, sameGroupClass, canDeleteAccounts, deleteAccount, deleteClass, canManageAccount, getData, canResetPassword, classCount, classLabel, classShort, moveStudents, resetPassword, sendStudentReminders, setAssignment, setUserActive, setUserPhone, canEditUserPhoto, upsertStudent, upsertUser, useData, useMe } from "../lib/store";
 import { attendsClass, type ClassRoom, type Data, type Gender, type Role, type Student, type StudentStatus, type User } from "../lib/types";
 import { Avatar, Badge, Button, Icon, MarkDot, Modal, Note, PhotoAvatar, Progress, Seg } from "../ui";
 import { Page, useAdminDate } from "./AdminApp";
@@ -920,6 +921,9 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
   const [loginId, setLoginId] = useState(user?.loginId ?? "");
   const [group, setGroup] = useState(String(user?.group ?? 1));
   const [head, setHead] = useState(user?.roles.includes("head") ?? false);
+  const [phone, setPhone] = useState(user?.phone ?? "");
+  const actor = useMe();
+  const live = useData().users.find((x) => x.id === user?.id) ?? null;
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const save = async () => {
@@ -930,6 +934,11 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
     const r = await upsertUser({ id: user?.id, name: name.trim(), loginId, group: Number(group) as 1 | 2, roles });
     setBusy(false);
     if (typeof r === "string") return setErr(r);
+    const saved = getData().users.find((x) => x.loginId === loginId);
+    if (saved && (saved.phone ?? "") !== formatPhone(phone)) {
+      const pe = setUserPhone(saved.id, formatPhone(phone));
+      if (pe) toast(pe, "error");
+    }
     toast(user ? "교사 정보를 수정했습니다." : "교사를 등록했습니다.");
     onClose();
     if (r) onTemp(loginId, r.tempPassword);
@@ -942,6 +951,10 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
         <div className="field"><label>소속</label><SelectBox label="소속" value={group} onChange={setGroup}>{GROUPS.map((x) => <option key={x} value={x}>{x}부</option>)}</SelectBox></div>
         <div className="field"><label>구분</label><SelectBox label="구분" value={head ? "head" : "teacher"} onChange={(v) => setHead(v === "head")}><option value="teacher">교사</option><option value="head">부장교사</option></SelectBox></div>
       </div>
+      <div className="field"><label>전화번호</label><div className="input m"><input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-1234-5678" aria-label="전화번호" /></div></div>
+      {live && canEditUserPhoto(actor, live.id) && (
+        <div className="field"><label>사진</label><div className="row g12"><PhotoAvatar name={live.name} photo={live.photo} size={56} /><UserPhotoButtons user={live} /></div></div>
+      )}
       {!user && <Note>등록하면 임시 비밀번호가 발급되고, 첫 로그인 때 비밀번호를 변경해야 합니다. 담당 반은 그룹·반 관리에서 배정합니다.</Note>}
       {err && <p className="c-error t-xs sb" role="alert">{err}</p>}
     </Modal>
@@ -950,13 +963,14 @@ function TeacherForm({ user, onClose, onTemp }: { user: User | null; onClose: ()
 
 
 // ───────── 교사 일괄 등록 (CSV) ─────────
-type TeacherRow = { line: number; name: string; loginId: string; group: 1 | 2 | null; head: boolean; classId: string | null; kind: "담임" | "보조"; error: string | null };
+type TeacherRow = { line: number; name: string; loginId: string; group: 1 | 2 | null; head: boolean; classId: string | null; kind: "담임" | "보조"; phone: string; existingId: string | null; error: string | null };
 const TEACHER_TEMPLATE = [
-  ["이름", "아이디", "소속", "구분", "담당 반", "담당 구분"],
+  // 전화번호만 적고 이미 등록된 교사(이름·아이디가 같음)를 올리면 전화번호만 바꾼다
+  ["이름", "아이디", "소속", "구분", "담당 반", "담당 구분", "전화번호"],
   // 담당 반은 '학년-반반'(예: 4-1반)으로 적는다. '4-1'만 적으면 Excel이 날짜(4월 1일)로 바꿔 버린다.
-  ["홍길동", "hong_gd01", "1부", "교사", deptClassShort(GRADES[0], 1), "담임"],
-  ["김보조", "kim_bj02", "2부", "교사", deptClassShort(GRADES[1] ?? GRADES[0], 1), "보조"],
-  ["박부장", "park_bj03", "2부", "부장교사", "", ""],
+  ["홍길동", "hong_gd01", "1부", "교사", deptClassShort(GRADES[0], 1), "담임", "010-1234-5678"],
+  ["김보조", "kim_bj02", "2부", "교사", deptClassShort(GRADES[1] ?? GRADES[0], 1), "보조", ""],
+  ["박부장", "park_bj03", "2부", "부장교사", "", "", "010-2345-6789"],
 ];
 
 function parseTeacherRows(d: Data, lines: string[][]): TeacherRow[] {
@@ -966,8 +980,17 @@ function parseTeacherRows(d: Data, lines: string[][]): TeacherRow[] {
   return lines
     .map((cols, i) => ({ cols: cols.map((c) => (c ?? "").trim()), line: i + 2 }))
     .filter(({ cols }) => cols.some(Boolean))
-    .map(({ cols: [name, id, g, role, cls, kindText], line }) => {
+    .map(({ cols: [name, id, g, role, cls, kindText, phoneText], line }) => {
       const loginId = (id ?? "").toLowerCase();
+      const phone = formatPhone(phoneText ?? "");
+      const phoneBad = !!phone && !/^[0-9-]{9,13}$/.test(phone);
+      // 이미 등록된 교사(아이디와 이름이 같음)는 전화번호만 바꾼다
+      const existing = d.users.find((u) => u.loginId === loginId && u.name === (name ?? ""));
+      if (existing) {
+        seenIds.add(loginId);
+        const error = phoneBad ? "전화번호는 숫자와 - 로 적어 주세요" : !phone ? "이미 등록된 교사입니다 (전화번호를 적으면 전화번호만 바꿉니다)" : null;
+        return { line, name: name ?? "", loginId, group: existing.group, head: existing.roles.includes("head"), classId: null, kind: "담임" as const, phone, existingId: existing.id, error };
+      }
       const gn = Number(String(g ?? "").replace(/[^0-9]/g, ""));
       const group = gn === 1 || gn === 2 ? gn : null;
       const head = /부장/.test(role ?? "");
@@ -982,6 +1005,7 @@ function parseTeacherRows(d: Data, lines: string[][]): TeacherRow[] {
       else if (seenIds.has(loginId)) error = "파일 안에서 아이디가 중복됩니다";
       else if (d.users.some((u) => u.loginId === loginId)) error = "이미 사용 중인 아이디입니다";
       else if (!group) error = "소속은 1부 또는 2부로 적어 주세요";
+      else if (phoneBad) error = "전화번호는 숫자와 - 로 적어 주세요";
       else if (cls && !head) {
         // "4-1반"이면 소속 부의 반, "2부 4-1반"처럼 부를 적으면 그 부의 반
         const gm = (cls ?? "").match(/([12])\s*부/);
@@ -996,7 +1020,7 @@ function parseTeacherRows(d: Data, lines: string[][]): TeacherRow[] {
         }
       }
       seenIds.add(loginId);
-      return { line, name: name ?? "", loginId, group, head, classId, kind, error };
+      return { line, name: name ?? "", loginId, group, head, classId, kind, phone, existingId: null, error };
     });
 }
 
@@ -1005,17 +1029,25 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
   const ok = rows.filter((r) => !r.error);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(0);
-  const [result, setResult] = useState<{ created: { name: string; loginId: string; pw: string }[]; failed: { name: string; reason: string }[] } | null>(null);
+  const [result, setResult] = useState<{ created: { name: string; loginId: string; pw: string }[]; failed: { name: string; reason: string }[]; phones: number } | null>(null);
   const run = async () => {
     setBusy(true);
     const created: { name: string; loginId: string; pw: string }[] = [];
     const failed: { name: string; reason: string }[] = [];
+    let phones = 0;
     for (const r of ok) {
+      if (r.existingId) {
+        const err = setUserPhone(r.existingId, r.phone);
+        if (err) failed.push({ name: r.name, reason: err }); else phones++;
+        setDone((n) => n + 1);
+        continue;
+      }
       const res = await upsertUser({ name: r.name, loginId: r.loginId, group: r.group, roles: [r.head ? "head" : "teacher"] });
       if (typeof res === "string" || !res) failed.push({ name: r.name, reason: typeof res === "string" ? res : "알 수 없는 오류" });
       else {
         created.push({ name: r.name, loginId: r.loginId, pw: res.tempPassword });
         const u = getData().users.find((x) => x.loginId === r.loginId);
+        if (u && r.phone) setUserPhone(u.id, r.phone);
         if (u && r.classId) {
           const cur = getData().assignments.filter((a) => a.classId === r.classId && a.kind === r.kind).map((a) => a.userId);
           setAssignment(r.classId, r.kind, r.kind === "담임" ? [u.id] : [...cur, u.id]);
@@ -1024,7 +1056,7 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
       setDone((n) => n + 1);
     }
     setBusy(false);
-    setResult({ created, failed });
+    setResult({ created, failed, phones });
   };
   const samePw = result && result.created.length > 0 && result.created.every((c) => c.pw === result.created[0].pw) ? result.created[0].pw : null;
   if (result)
@@ -1033,7 +1065,7 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
         {result.created.length > 0 && <Button variant="outline" onClick={() => download(`교사_계정_${new Date().toISOString().slice(0, 10)}.csv`, toCSV([["이름", "아이디", "임시 비밀번호"], ...result.created.map((c) => [c.name, c.loginId, c.pw])]))}><Icon name="download" size={14} />계정 목록 받기</Button>}
         <Button onClick={onClose}>확인</Button>
       </>}>
-        <div className="row g8"><Badge tone="success">등록 {result.created.length}명</Badge>{result.failed.length > 0 && <Badge tone="error">실패 {result.failed.length}명</Badge>}</div>
+        <div className="row g8"><Badge tone="success">등록 {result.created.length}명</Badge>{result.phones > 0 && <Badge tone="info">전화번호만 변경 {result.phones}명</Badge>}{result.failed.length > 0 && <Badge tone="error">실패 {result.failed.length}명</Badge>}</div>
         {samePw && <div className="card pad row between"><span className="muted">임시 비밀번호 (모든 계정 공통)</span><strong className="t-lg b num">{samePw}</strong></div>}
         {result.failed.length > 0 && <ul className="col g4 t-xs c-error" style={{ margin: 0, paddingLeft: 18 }}>{result.failed.map((f) => <li key={f.name}>{f.name}: {f.reason}</li>)}</ul>}
         <Note>각 교사는 첫 로그인 때 비밀번호를 바꿔야 합니다. {samePw ? "" : "계정마다 임시 비밀번호가 다르니 '계정 목록 받기'로 받아 전달해 주세요. "}담당 반을 적은 교사는 그 반에 바로 배정했습니다.</Note>
@@ -1047,7 +1079,7 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
       <div className="row g8"><Badge tone="success">등록 가능 {ok.length}명</Badge>{rows.length - ok.length > 0 && <Badge tone="error">확인 필요 {rows.length - ok.length}명 (등록 안 함)</Badge>}</div>
       <div className="tablewrap" style={{ maxHeight: 360, overflow: "auto" }}>
         <table className="tbl">
-          <thead><tr><th>줄</th><th>이름</th><th>아이디</th><th>소속</th><th>구분</th><th>담당 반</th><th>확인</th></tr></thead>
+          <thead><tr><th>줄</th><th>이름</th><th>아이디</th><th>소속</th><th>구분</th><th>담당 반</th><th>전화번호</th><th>확인</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const c = r.classId ? d.classes.find((x) => x.id === r.classId) : undefined;
@@ -1058,7 +1090,8 @@ function TeacherImportModal({ rows, onClose }: { rows: TeacherRow[]; onClose: ()
                   <td className="muted">{r.loginId || "-"}</td>
                   <td>{r.group ? `${r.group}부` : "-"}</td>
                   <td>{r.head ? "부장교사" : "교사"}</td>
-                  <td>{c ? `${classShort(c)} ${r.kind}` : "-"}</td>
+                  <td>{r.existingId ? "기존 교사" : c ? `${classShort(c)} ${r.kind}` : "-"}</td>
+                  <td className="num">{r.phone || "-"}</td>
                   <td>{r.error ? <span className="t-xs c-error">{r.error}</span> : <Badge tone="success">OK</Badge>}</td>
                 </tr>
               );
@@ -1166,12 +1199,13 @@ export function Teachers() {
         </div>
         <div className="tablewrap">
           <table className="tbl">
-            <thead><tr><th>교사</th><th>아이디</th><th>소속</th><th>담당 반</th><th>역할</th><th>계정</th><th>관리</th></tr></thead>
+            <thead><tr><th>교사</th><th>아이디</th><th>전화번호</th><th>소속</th><th>담당 반</th><th>역할</th><th>계정</th><th>관리</th></tr></thead>
             <tbody>
               {list.map((u) => (
                 <tr key={u.id}>
-                  <td><span className="row g8"><Avatar name={u.name} size={28} /><strong className="sb">{u.name}</strong></span></td>
+                  <td><span className="row g8"><PhotoAvatar name={u.name} photo={u.photo} size={32} /><strong className="sb">{u.name}</strong></span></td>
                   <td className="muted">{u.loginId}</td>
+                  <td className="num">{u.phone || <span className="muted">-</span>}</td>
                   <td>{u.group}부</td>
                   <td>{u.roles.includes("head") && !d.assignments.some((a) => a.userId === u.id) ? "-" : teacherDuty(d, u, false).replace(/^부장교사 · /, "")}</td>
                   <td><span className="row g6">

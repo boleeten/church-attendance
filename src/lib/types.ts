@@ -22,6 +22,10 @@ export interface User {
   mustChangePassword: boolean;
   pushAllowed: boolean;
   adminScope?: string;
+  /** 교사 전화번호 */
+  phone?: string;
+  /** 교사 사진(작게 줄인 data URL). 첫 화면이 뜬 뒤 따로 받는다 */
+  photo?: string;
 }
 
 export interface ClassRoom {

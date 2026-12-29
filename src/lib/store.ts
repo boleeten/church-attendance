@@ -141,7 +141,12 @@ async function loadPhotosLater() {
     // 그사이 사용자가 사진을 바꾸거나 지운 학생('photo' 칸이 이미 있음)은 건드리지 않는다
     if (!("photo" in s) && photos[s.id]) { s.photo = photos[s.id]; changed = true; }
   }
-  if (changed) { data = { ...data, students: [...data.students] }; emit(); }
+  if (changed) data = { ...data, students: [...data.students] };
+  const uphotos = await remote.userPhotos();
+  let uchanged = false;
+  for (const u of data.users) if (!("photo" in u) && uphotos[u.id]) { u.photo = uphotos[u.id]; uchanged = true; }
+  if (uchanged) data = { ...data, users: [...data.users] };
+  if (changed || uchanged) emit();
 }
 
 // ───────── 실시간 반영 ─────────
@@ -255,7 +260,8 @@ export async function changePassword(current: string, next: string): Promise<str
   return null;
 }
 
-const stripPw = (u: User) => ({ ...u, password: undefined });
+// 사진은 setUserPhoto 로만 따로 저장한다 (다른 정보를 고칠 때마다 사진을 다시 보내지 않게)
+const stripPw = (u: User) => ({ ...u, password: undefined, photo: undefined });
 
 // ───────── 교사별 메세지 ─────────
 export const MSG_MAX_IMAGES = 5;
@@ -768,6 +774,35 @@ export function setStudentPhoto(id: string, photo: string | null): string | null
   if (photo && (!photo.startsWith("data:image/") || photo.length > PHOTO_LIMIT_CHARS)) return "사진 용량이 너무 큽니다. 다시 시도해 주세요.";
   s.photo = photo ?? undefined;
   remote.update("students", { id: s.id }, { photo });
+  emit();
+  return null;
+}
+
+/** 교사 사진: 본인과 계정 총괄만 등록·삭제할 수 있다 */
+export const canEditUserPhoto = (actor: User | null | undefined, targetId: string) => !!actor && (actor.id === targetId || actor.roles.includes("owner"));
+export function setUserPhoto(id: string, photo: string | null): string | null {
+  const u = data.users.find((x) => x.id === id);
+  if (!u) return "교사를 찾을 수 없습니다.";
+  if (!canEditUserPhoto(me(), id)) return "사진은 본인이나 계정 총괄만 등록할 수 있습니다.";
+  if (photo && (!photo.startsWith("data:image/") || photo.length > PHOTO_LIMIT_CHARS)) return "사진 용량이 너무 큽니다. 다시 시도해 주세요.";
+  u.photo = photo ?? undefined;
+  data = { ...data, users: [...data.users] };
+  remote.update("profiles", { id: u.id }, { photo });
+  emit();
+  return null;
+}
+/** 교사 전화번호: 본인과 관리자가 고칠 수 있다. 빈 값이면 지운다 */
+export function setUserPhone(id: string, phone: string): string | null {
+  const u = data.users.find((x) => x.id === id);
+  const actor = me();
+  if (!u) return "교사를 찾을 수 없습니다.";
+  if (!actor || (actor.id !== id && !actor.roles.some((r) => r === "admin" || r === "super" || r === "owner"))) return "전화번호를 고칠 권한이 없습니다.";
+  const v = phone.trim();
+  if (v && !/^[0-9-]{9,13}$/.test(v)) return "전화번호는 숫자와 - 로 적어 주세요. (예: 010-1234-5678)";
+  if ((u.phone ?? "") === v) return null;
+  u.phone = v;
+  data = { ...data, users: [...data.users] };
+  remote.update("profiles", { id: u.id }, { phone: v });
   emit();
   return null;
 }
