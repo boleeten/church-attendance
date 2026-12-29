@@ -152,7 +152,10 @@ export function ForcedPassword() {
 export function EntrySelect() {
   const nav = useNavigate();
   const u = useMe()!;
-  const options = entryOptions(u);
+  const last = localStorage.getItem("ca-entry");
+  const key = (o: { path: string; group?: number }) => o.path + (o.group ?? "");
+  // 지난번에 고른 화면을 맨 위에 둔다
+  const options = [...entryOptions(u)].sort((a, b) => Number(key(b) === last) - Number(key(a) === last));
   return (
     <Phone>
       <div className="col g16" style={{ padding: "64px 24px 32px", flex: 1 }}>
@@ -163,10 +166,10 @@ export function EntrySelect() {
         </div>
         <div className="col g12">
           {options.map((o) => (
-            <button key={o.path + (o.group ?? "")} type="button" className="entry-card" onClick={() => { if (o.group) setTeacherGroup(o.group); nav(o.path, { replace: true }); }}>
+            <button key={o.path + (o.group ?? "")} type="button" className="entry-card" onClick={() => { localStorage.setItem("ca-entry", key(o)); if (o.group) setTeacherGroup(o.group); nav(o.path, { replace: true }); }}>
               <span className="entry-ico"><Icon name={o.icon} size={24} /></span>
               <span className="col g4 grow" style={{ textAlign: "left" }}>
-                <strong className="t-lg b">{o.title}</strong>
+                <strong className="t-lg b">{o.title}{key(o) === last && <span className="t-xs c-primary" style={{ marginLeft: 6 }}>지난번 선택</span>}</strong>
                 <span className="t-xs muted">{o.desc}</span>
               </span>
               <Icon name="right" size={20} />

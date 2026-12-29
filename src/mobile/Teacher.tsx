@@ -12,7 +12,7 @@ import { NoteSheet } from "./Attendance";
 import { PasswordForm } from "./Auth";
 import { MonthEvents } from "./Calendar";
 import { InboxMenuRow, MessagePopup } from "./Messages";
-import { visibleNotifications } from "../lib/messages";
+import { inboxOf, visibleNotifications } from "../lib/messages";
 import { formatPhone } from "../lib/phone";
 import { noteStatus } from "../lib/notes";
 import { NoteThread } from "../ui/NoteThread";
@@ -61,6 +61,70 @@ function Hero({ tone, date, dates, onDate, sum, unit, cta, to }: { tone: "teache
   );
 }
 
+/** 반을 맡지 않은 교사·행정팀의 교사 홈: 교사 공지, 일정, 이번 달 생일, 관리자 화면 바로가기 */
+function StaffHome() {
+  const d = useData();
+  const u = useMe()!;
+  const nav = useNavigate();
+  const admin = isAdmin(u);
+  const inbox = inboxOf(d, u.id);
+  // 받은 메세지가 없는 관리자는 보낸 교사 공지 전체에서 최근 것을 본다
+  const notices = (inbox.length ? inbox : admin ? (d.messages ?? []) : []).slice(0, 3);
+  const today = todayISO();
+  const month = +today.slice(5, 7);
+  const active = d.students.filter((s) => s.status !== "졸업" && s.status !== "교회이동" && s.status !== "진급예정");
+  const birthdays = monthBirthdays(active, month, today);
+  return (
+    <div className="mbody col g16">
+      {admin && (
+        <button type="button" className="entry-card" onClick={() => nav("/admin")}>
+          <span className="entry-ico"><Icon name="shield" size={24} /></span>
+          <span className="col g4 grow" style={{ textAlign: "left" }}>
+            <strong className="t-lg b">관리자 화면으로</strong>
+            <span className="t-xs muted">학생·교사·출결 관리 업무</span>
+          </span>
+          <Icon name="right" size={20} />
+        </button>
+      )}
+      {!admin && <p className="empty">배정된 담당 반이 없습니다. 관리자에게 문의해 주세요.</p>}
+      <div className="row between">
+        <h2 className="t-base b">교사 공지</h2>
+        <Link to={inbox.length || !admin ? "/t/messages" : "/admin/messages"} className="t-xs c-primary">모두 보기</Link>
+      </div>
+      <div className="card pad col g12">
+        {notices.length === 0 && <p className="muted" style={{ textAlign: "center" }}>교사 공지가 없습니다.</p>}
+        {notices.map((m) => (
+          <Link key={m.id} to={inbox.some((x) => x.id === m.id) ? `/t/messages/${m.id}` : "/admin/messages"} className="col g2">
+            <strong className="t-base sb ellipsis">{m.title || m.body.split("\n")[0]}</strong>
+            <span className="t-xs muted">{fmtStamp(m.createdAt)}</span>
+          </Link>
+        ))}
+      </div>
+      <MonthEvents base="/t" />
+      <div className="row between">
+        <h2 className="t-base b">이번 달 생일</h2>
+        <strong className="c-primary">{birthdays.length}명</strong>
+      </div>
+      <div className="card pad col g16">
+        {birthdays.length === 0 && <p className="muted" style={{ textAlign: "center" }}>{month}월에 생일인 학생이 없습니다.</p>}
+        {birthdays.map(({ s, day, isToday }) => {
+          const c = d.classes.find((x) => x.id === s.classId);
+          return (
+            <div key={s.id} className="row g12">
+              <Avatar name={s.name} photo={s.photo} />
+              <div className="col g2 grow">
+                <strong className="t-base sb">{s.name}</strong>
+                <span className="t-xs muted">{c ? `${classLabel(c)} · ` : ""}{month}월 {day}일</span>
+              </div>
+              {isToday && <Badge tone="error">오늘</Badge>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function TeacherHome() {
   const d = useData();
   const u = useMe()!;
@@ -70,7 +134,7 @@ export function TeacherHome() {
     return (
       <Phone tabs={TEACHER_TABS}>
         <AppBar title={`${u.name} 선생님`} right={<Bell base="/t" />} />
-        <div className="mbody"><p className="empty">배정된 담당 반이 없습니다. 관리자에게 문의해 주세요.</p><MonthEvents base="/t" /></div>
+        <StaffHome />
         <MessagePopup base="/t" />
       </Phone>
     );

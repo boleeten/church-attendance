@@ -13,6 +13,14 @@ export const TEACHER_TABS = [
   ["/t/me", "userCircle", "내 정보"],
 ] as const;
 
+/** 반을 맡지 않은 교사·행정팀용 교사 홈 탭 */
+export const STAFF_TABS = [
+  ["/t", "home", "홈"],
+  ["/t/calendar", "calendarPlain", "캘린더"],
+  ["/t/notifications", "bell", "알림"],
+  ["/t/me", "userCircle", "내 정보"],
+] as const;
+
 export const HEAD_TABS = [
   ["/h", "home", "부서 홈"],
   ["/h/check", "calendar", "교사 출석"],
@@ -20,7 +28,11 @@ export const HEAD_TABS = [
   ["/h/me", "userCircle", "내 정보"],
 ] as const;
 
-export function Phone({ children, tabs }: { children: ReactNode; tabs?: readonly (readonly [string, string, string])[] }) {
+export function Phone({ children, tabs: given }: { children: ReactNode; tabs?: readonly (readonly [string, string, string])[] }) {
+  const me = useMe();
+  useData();
+  // 반을 맡지 않은 교사·행정팀은 출석·학생·이력 대신 캘린더·알림 탭
+  const tabs = given === TEACHER_TABS && me && !myClasses(getData(), me.id).length ? STAFF_TABS : given;
   useEffect(() => {
     document.body.classList.add("is-mobile-app");
     return () => document.body.classList.remove("is-mobile-app");
@@ -101,6 +113,7 @@ export function entryOptions(u: User): EntryOption[] {
     else out.push({ path: "/t", title: "담당 반 출석관리", desc: desc(classes), icon: "users" });
   }
   if (u.roles.includes("head")) out.push({ path: "/h", title: "교사 출결관리", desc: `${u.group ?? ""}부 교사 출석체크와 출석 이력`, icon: "calendar" });
+  if (!classes.length && !u.roles.includes("head") && isAdmin(u)) out.push({ path: "/t", title: "교사 홈", desc: "교사 공지·일정·이번 달 생일 보기", icon: "home" });
   if (isAdmin(u)) out.push({ path: "/admin", title: "관리자 화면", desc: "학생·교사·출결 전체 관리", icon: "shield" });
   return out;
 }
