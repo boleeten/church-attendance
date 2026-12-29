@@ -205,7 +205,8 @@ export function Messages() {
   const teachers = useMemo(() => msgTeachers(d), [d]);
   const [focus, setFocus] = useState("");
   const [compose, setCompose] = useState<string[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  // 교사 홈에서 ?open=메세지ID 로 들어오면 그 메세지 상세를 바로 연다
+  const [open, setOpen] = useState<string | null>(() => new URLSearchParams(window.location.search).get("open"));
   const [mq, setMq] = useState("");
   const [period, setPeriod] = useState("");
   const focusUser = focus ? d.users.find((u) => u.id === focus) : null;

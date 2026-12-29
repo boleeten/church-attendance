@@ -70,8 +70,11 @@ function StaffHome() {
   const admin = isAdmin(u);
   const inbox = inboxOf(d, u.id);
   // 받은 메세지가 없는 관리자는 보낸 교사 공지 전체에서 최근 것을 본다
-  // 공지 페이지(내 메세지함)와 같은 목록만 보여 준다
-  const notices = inbox.slice(0, 3);
+  // 받은 공지 + (관리자는) 부서에서 보낸 교사별 메세지까지 최근 순으로
+  const mineIds = new Set(inbox.map((m) => m.id));
+  const notices = [...inbox, ...(admin ? (d.messages ?? []).filter((m) => !mineIds.has(m.id)) : [])]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 3);
   const today = todayISO();
   const month = +today.slice(5, 7);
   const active = d.students.filter((s) => s.status !== "졸업" && s.status !== "교회이동" && s.status !== "진급예정");
@@ -91,12 +94,12 @@ function StaffHome() {
       {!admin && <p className="empty">배정된 담당 반이 없습니다. 관리자에게 문의해 주세요.</p>}
       <div className="row between">
         <h2 className="t-base b">교사 공지</h2>
-        <Link to="/t/messages" className="t-xs c-primary">모두 보기</Link>
+        <Link to={admin && !inbox.length ? "/admin/messages" : "/t/messages"} className="t-xs c-primary">모두 보기</Link>
       </div>
       <div className="card pad col g12">
         {notices.length === 0 && <p className="muted" style={{ textAlign: "center" }}>교사 공지가 없습니다.</p>}
         {notices.map((m) => (
-          <Link key={m.id} to={`/t/messages/${m.id}`} className="col g2">
+          <Link key={m.id} to={mineIds.has(m.id) ? `/t/messages/${m.id}` : `/admin/messages?open=${m.id}`} className="col g2">
             <strong className="t-base sb ellipsis">{m.title || m.body.split("\n")[0]}</strong>
             <span className="t-xs muted">{fmtStamp(m.createdAt)}</span>
           </Link>
