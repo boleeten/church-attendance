@@ -577,20 +577,24 @@ function MyPhoneRow() {
   );
 }
 
-/** 교사 홈 맨 아래: 등록된 교사들의 사진과 이름 (1부·2부로 나눠 4열) */
+/** 교사 홈 맨 아래: 목사님·행정팀과 1부·2부 교사(반이 없는 교사 포함)의 사진과 이름, 4열 */
 function TeacherFaces() {
   const d = useData();
   const all = d.users
-    .filter((u) => u.active && (u.roles.includes("teacher") || u.roles.includes("head")))
-    .sort((a, b) => Number(b.roles.includes("head")) - Number(a.roles.includes("head")) || a.name.localeCompare(b.name, "ko"));
-  const groups = ([1, 2] as const).map((g) => ({ g, list: all.filter((u) => u.group === g) })).filter((x) => x.list.length);
+    .filter((u) => u.active)
+    .sort((a, b) => Number(b.roles.includes("owner")) - Number(a.roles.includes("owner")) || Number(b.roles.includes("head")) - Number(a.roles.includes("head")) || a.name.localeCompare(b.name, "ko"));
+  const teaches = (u: (typeof all)[number]) => (u.roles.includes("teacher") || u.roles.includes("head")) && (u.group === 1 || u.group === 2);
+  const groups = [
+    { key: "staff", title: "교역자·행정팀", list: all.filter((u) => !teaches(u)) },
+    ...([1, 2] as const).map((g) => ({ key: String(g), title: `${g}부 교사`, list: all.filter((u) => teaches(u) && u.group === g) })),
+  ].filter((x) => x.list.length);
   if (!groups.length) return null;
   return (
     <>
-      {groups.map(({ g, list }) => (
-        <section key={g} className="col g12">
+      {groups.map(({ key, title, list }) => (
+        <section key={key} className="col g12">
           <div className="row between">
-            <h2 className="t-base b">{g}부 교사</h2>
+            <h2 className="t-base b">{title}</h2>
             <strong className="c-primary">{list.length}명</strong>
           </div>
           <div className="card pad faces">
@@ -598,6 +602,7 @@ function TeacherFaces() {
               <div key={u.id} className="face">
                 <PhotoAvatar name={u.name} photo={u.photo} size={56} />
                 <span className="t-xs sb ellipsis">{u.name}</span>
+                {u.title && <span className="t-xs muted ellipsis">{u.title}</span>}
               </div>
             ))}
           </div>

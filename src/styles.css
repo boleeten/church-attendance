@@ -854,4 +854,4 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .search-clear:hover { background: var(--neutral-soft); color: var(--text); }
 .faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 8px; }
 .face { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.face > span:last-child { max-width: 100%; text-align: center; }
+.face > span { max-width: 100%; text-align: center; }
