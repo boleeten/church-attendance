@@ -588,7 +588,9 @@ function TeacherFaces() {
     .sort((a, b) => Number(b.roles.includes("owner")) - Number(a.roles.includes("owner")) || Number(b.roles.includes("head")) - Number(a.roles.includes("head")) || a.name.localeCompare(b.name, "ko"));
   const teaches = (u: (typeof all)[number]) => (u.roles.includes("teacher") || u.roles.includes("head")) && (u.group === 1 || u.group === 2);
   // 교역자·행정팀(1부·2부 교사가 아닌 계정)은 1부 교사 맨 앞에 둔다
-  const staff = all.filter((u) => !teaches(u));
+  // 앱 관리용 계정(이름이나 직함에 '관리자'가 들어간 계정)은 교사 목록에서 뺀다
+  const appAdmin = (u: { name: string; title?: string }) => /관리자/.test(u.name) || /관리자/.test(u.title ?? "");
+  const staff = all.filter((u) => !teaches(u) && !appAdmin(u));
   const groups = ([1, 2] as const)
     .map((g) => ({ key: String(g), title: `${g}부 교사`, list: [...(g === 1 ? staff : []), ...all.filter((u) => teaches(u) && u.group === g)] }))
     .filter((x) => x.list.length);
