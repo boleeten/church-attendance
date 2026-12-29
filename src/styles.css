@@ -860,3 +860,5 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .photo-tel { text-decoration: none; }
 /* 교사 홈: 1부·2부 교사 묶음 사이를 넓게 */
 .faces-sec + .faces-sec { margin-top: 20px; }
+/* 교사 홈: 위 카드와 첫 교사 묶음 사이를 넓게 */
+.faces-sec:not(.faces-sec + .faces-sec) { margin-top: 16px; }
