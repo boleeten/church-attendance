@@ -149,6 +149,18 @@ async function loadPhotosLater() {
   if (changed || uchanged) emit();
 }
 
+/** 앱으로 돌아왔을 때 다른 사람이 새로 등록·바꾼·지운 교사 사진을 반영한다 (본인 사진 포함) */
+async function refreshUserPhotos() {
+  const photos = await remote.userPhotos();
+  let changed = false;
+  for (const u of data.users) {
+    const p = photos[u.id];
+    if (p && u.photo !== p) { u.photo = p; changed = true; }
+    else if (!p && u.photo && remoteEnabled && Object.keys(photos).length) { u.photo = undefined; changed = true; }
+  }
+  if (changed) { data = { ...data, users: [...data.users] }; emit(); }
+}
+
 // ───────── 실시간 반영 ─────────
 // 교사가 출석을 체크하면 열려 있는 다른 화면(관리자 등)에도 몇 초 안에 반영된다.
 // 화면이 꺼졌다 돌아오거나 연결이 다시 이어지면 최근 8주 기록을 다시 받아 놓친 변경을 맞춘다.
@@ -197,7 +209,7 @@ async function resync() {
 
 const onVisible = () => {
   if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
-  if (hiddenAt && Date.now() - hiddenAt > 15000) void resync();
+  if (hiddenAt && Date.now() - hiddenAt > 15000) { void resync(); void refreshUserPhotos(); }
   hiddenAt = 0;
 };
 
