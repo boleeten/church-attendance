@@ -604,7 +604,7 @@ function TeacherFaces() {
         const canFold = true;
         const shut = canFold && folded.includes(key);
         return (
-        <section key={key} className="col g12">
+        <section key={key} className="col g12 faces-sec">
           <div className="row between">
             {canFold ? (
               <button type="button" className="row g6 fold-head" aria-expanded={!shut} onClick={() => toggle(key)}>

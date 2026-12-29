@@ -858,3 +858,5 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .fold-head { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; align-items: center; }
 .photo-none { display: flex; flex-direction: column; align-items: center; padding: 24px 0; }
 .photo-tel { text-decoration: none; }
+/* 교사 홈: 1부·2부 교사 묶음 사이를 넓게 */
+.faces-sec + .faces-sec { margin-top: 20px; }
