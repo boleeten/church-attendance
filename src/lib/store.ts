@@ -790,13 +790,15 @@ export function setStudentPhoto(id: string, photo: string | null): string | null
   return null;
 }
 
+/** 교사 사진은 크게 보기에서 선명하도록 학생 사진보다 크게(약 70KB 이하) 받는다 */
+export const USER_PHOTO_LIMIT_CHARS = 100000;
 /** 교사 사진: 본인과 계정 총괄만 등록·삭제할 수 있다 */
 export const canEditUserPhoto = (actor: User | null | undefined, targetId: string) => !!actor && (actor.id === targetId || actor.roles.includes("owner"));
 export function setUserPhoto(id: string, photo: string | null): string | null {
   const u = data.users.find((x) => x.id === id);
   if (!u) return "교사를 찾을 수 없습니다.";
   if (!canEditUserPhoto(me(), id)) return "사진은 본인이나 계정 총괄만 등록할 수 있습니다.";
-  if (photo && (!photo.startsWith("data:image/") || photo.length > PHOTO_LIMIT_CHARS)) return "사진 용량이 너무 큽니다. 다시 시도해 주세요.";
+  if (photo && (!photo.startsWith("data:image/") || photo.length > USER_PHOTO_LIMIT_CHARS)) return "사진 용량이 너무 큽니다. 다시 시도해 주세요.";
   u.photo = photo ?? undefined;
   data = { ...data, users: [...data.users] };
   remote.update("profiles", { id: u.id }, { photo });

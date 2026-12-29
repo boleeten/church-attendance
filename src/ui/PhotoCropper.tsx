@@ -7,21 +7,24 @@ export const PHOTO_SIZE = 192;
 export const PHOTO_MAX_CHARS = 16000; // base64 글자 수. 약 12KB
 const VIEW = 280; // 화면에 보이는 자르기 영역(px)
 
-function encode(canvas: HTMLCanvasElement): string {
+/** 교사 사진: 크게 보기에서도 선명하도록 480×480, 약 70KB 이하 */
+export const TEACHER_PHOTO = { size: 480, maxChars: 96000 };
+
+function encode(canvas: HTMLCanvasElement, maxChars = PHOTO_MAX_CHARS): string {
   // WebP가 가장 작다. 지원하지 않는 브라우저는 PNG를 돌려주므로 그때는 JPEG로 바꾼다.
   const types = canvas.toDataURL("image/webp", 0.8).startsWith("data:image/webp") ? ["image/webp"] : ["image/jpeg"];
   let out = "";
   for (const type of types)
-    for (let q = 0.82; q >= 0.3; q -= 0.08) {
+    for (let q = maxChars > PHOTO_MAX_CHARS ? 0.9 : 0.82; q >= 0.3; q -= 0.08) {
       out = canvas.toDataURL(type, q);
-      if (out.length <= PHOTO_MAX_CHARS) return out;
+      if (out.length <= maxChars) return out;
     }
   return out;
 }
 
 export const photoKB = (dataUrl: string) => Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
 
-export function PhotoCropper({ file, onCancel, onDone }: { file: File; onCancel: () => void; onDone: (dataUrl: string) => void }) {
+export function PhotoCropper({ file, onCancel, onDone, size = PHOTO_SIZE, maxChars = PHOTO_MAX_CHARS }: { file: File; onCancel: () => void; onDone: (dataUrl: string) => void; size?: number; maxChars?: number }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [error, setError] = useState(false);
   const [zoom, setZoom] = useState(1); // 1 = 영역을 딱 채우는 크기
@@ -69,14 +72,15 @@ export function PhotoCropper({ file, onCancel, onDone }: { file: File; onCancel:
   const save = () => {
     if (!img) return;
     const canvas = document.createElement("canvas");
-    canvas.width = PHOTO_SIZE;
-    canvas.height = PHOTO_SIZE;
+    canvas.width = size;
+    canvas.height = size;
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
+    ctx.fillRect(0, 0, size, size);
+    ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, -pos.x / scale, -pos.y / scale, VIEW / scale, VIEW / scale, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
-    onDone(encode(canvas));
+    ctx.drawImage(img, -pos.x / scale, -pos.y / scale, VIEW / scale, VIEW / scale, 0, 0, size, size);
+    onDone(encode(canvas, maxChars));
   };
 
   return (

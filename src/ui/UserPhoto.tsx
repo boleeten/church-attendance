@@ -3,7 +3,7 @@ import { toast } from "../lib/remote";
 import { setUserPhoto } from "../lib/store";
 import type { User } from "../lib/types";
 import { Button, Icon, PhotoAvatar } from "./index";
-import { PhotoCropper, photoKB } from "./PhotoCropper";
+import { PhotoCropper, photoKB, TEACHER_PHOTO } from "./PhotoCropper";
 
 /** 교사 사진 등록·변경·삭제 버튼 (본인 내 정보, 계정 총괄의 교사 관리에서 쓴다) */
 export function UserPhotoButtons({ user, size = "s" }: { user: User; size?: "s" | "m" }) {
@@ -37,6 +37,8 @@ export function UserPhotoButtons({ user, size = "s" }: { user: User; size?: "s" 
       {cropFile && (
         <PhotoCropper
           file={cropFile}
+          size={TEACHER_PHOTO.size}
+          maxChars={TEACHER_PHOTO.maxChars}
           onCancel={() => setCropFile(null)}
           onDone={(photo) => {
             const err = setUserPhoto(user.id, photo);
