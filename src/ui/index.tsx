@@ -93,20 +93,21 @@ export function Avatar({ name, photo, size = 44 }: { name: string; photo?: strin
 }
 
 /** 사진이 있으면 누를 수 있는 아바타. 누르면 사진을 크게 보여 준다. (관리자 화면의 학생 이름 앞) */
-export function PhotoAvatar({ name, photo, size = 44 }: { name: string; photo?: string; size?: number }) {
+export function PhotoAvatar({ name, photo, size = 44, phone }: { name: string; photo?: string; size?: number; phone?: string }) {
   const [open, setOpen] = useState(false);
-  if (!photo) return <Avatar name={name} size={size} />;
+  // 사진이 없어도 전화번호가 있으면 눌러서 전화번호를 볼 수 있게 한다
+  if (!photo && !phone) return <Avatar name={name} size={size} />;
   return (
     <>
       <button type="button" className="avatar-btn" aria-label={`${name} 사진 크게 보기`} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
         <Avatar name={name} photo={photo} size={size} />
       </button>
-      {open && <PhotoViewer name={name} photo={photo} onClose={() => setOpen(false)} />}
+      {open && <PhotoViewer name={name} photo={photo} phone={phone} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function PhotoViewer({ name, photo, onClose }: { name: string; photo: string; onClose: () => void }) {
+function PhotoViewer({ name, photo, phone, onClose }: { name: string; photo?: string; phone?: string; onClose: () => void }) {
   // 학생 상세 같은 다른 레이어 위에서 열릴 수 있으므로, ESC는 이 사진 레이어만 닫는다
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); onClose(); } };
@@ -116,9 +117,12 @@ function PhotoViewer({ name, photo, onClose }: { name: string; photo: string; on
   return (
     <div className="backdrop mid" style={{ zIndex: 60 }} onClick={(e) => { e.stopPropagation(); onClose(); }}>
       <div className="photo-view" role="dialog" aria-modal="true" aria-label={`${name} 사진`} onClick={(e) => e.stopPropagation()}>
-        <img src={photo} alt={`${name} 사진`} />
-        <div className="row between">
-          <strong className="t-lg b">{name}</strong>
+        {photo ? <img src={photo} alt={`${name} 사진`} /> : <div className="photo-none"><Avatar name={name} size={120} /></div>}
+        <div className="row between g8">
+          <span className="row g12 grow" style={{ minWidth: 0, flexWrap: "wrap" }}>
+            <strong className="t-lg b">{name}</strong>
+            {phone && <a className="row g6 c-primary sb num photo-tel" href={`tel:${phone.replace(/[^0-9+]/g, "")}`} aria-label={`${name}에게 전화 걸기`}><Icon name="phone" size={18} />{phone}</a>}
+          </span>
           <button type="button" className="icon-btn" aria-label="닫기" autoFocus onClick={onClose}><Icon name="x" /></button>
         </div>
       </div>
