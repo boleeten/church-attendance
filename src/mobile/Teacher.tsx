@@ -6,7 +6,7 @@ import { toast } from "../lib/remote";
 import { classSummary, consecutiveAbsences, monthBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, groupTeachers, personRate, pctText, roster, teacherDuty, teacherSummary, yearSundays } from "../lib/stats";
 import { classLabel, logout, markAllRead, markRead, setPushAllowed, setUserPhone, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
 import type { Gender, Student } from "../lib/types";
-import { Avatar, Badge, Button, Icon, MarkDot, Note, Progress, Sheet } from "../ui";
+import { Avatar, Badge, Button, Icon, MarkDot, Note, PhotoAvatar, Progress, Sheet } from "../ui";
 import { PhotoCropper, photoKB } from "../ui/PhotoCropper";
 import { NoteSheet } from "./Attendance";
 import { PasswordForm } from "./Auth";
@@ -122,7 +122,7 @@ function StaffHome() {
           );
         })}
       </div>
-      <MeFooter />
+      <TeacherFaces />
     </div>
   );
 }
@@ -211,7 +211,7 @@ export function TeacherHome() {
           ))}
         </div>
         <MonthEvents base="/t" />
-        <MeFooter />
+        <TeacherFaces />
       </div>
       <MessagePopup base="/t" />
     </Phone>
@@ -577,18 +577,33 @@ function MyPhoneRow() {
   );
 }
 
-/** 교사 홈 맨 아래: 로그인한 교사의 얼굴과 이름 */
-function MeFooter() {
-  const u = useMe()!;
+/** 교사 홈 맨 아래: 등록된 교사들의 사진과 이름 (1부·2부로 나눠 4열) */
+function TeacherFaces() {
+  const d = useData();
+  const all = d.users
+    .filter((u) => u.active && (u.roles.includes("teacher") || u.roles.includes("head")))
+    .sort((a, b) => Number(b.roles.includes("head")) - Number(a.roles.includes("head")) || a.name.localeCompare(b.name, "ko"));
+  const groups = ([1, 2] as const).map((g) => ({ g, list: all.filter((u) => u.group === g) })).filter((x) => x.list.length);
+  if (!groups.length) return null;
   return (
-    <Link to="/t/me" className="row g12 me-foot">
-      <Avatar name={u.name} photo={u.photo} size={40} />
-      <span className="col g2 grow">
-        <strong className="t-base sb">{u.name} 선생님</strong>
-        <span className="t-xs muted">{u.photo ? "내 정보" : "내 정보에서 사진을 등록할 수 있어요"}</span>
-      </span>
-      <Icon name="right" size={16} />
-    </Link>
+    <>
+      {groups.map(({ g, list }) => (
+        <section key={g} className="col g12">
+          <div className="row between">
+            <h2 className="t-base b">{g}부 교사</h2>
+            <strong className="c-primary">{list.length}명</strong>
+          </div>
+          <div className="card pad faces">
+            {list.map((u) => (
+              <div key={u.id} className="face">
+                <PhotoAvatar name={u.name} photo={u.photo} size={56} />
+                <span className="t-xs sb ellipsis">{u.name}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
   );
 }
 
