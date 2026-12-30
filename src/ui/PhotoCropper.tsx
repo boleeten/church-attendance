@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Icon, Sheet } from "./index";
 
-/** 저장 정책: 192×192 정사각형, 한 장당 약 12KB 이하 */
-export const PHOTO_SIZE = 192;
-export const PHOTO_MAX_CHARS = 16000; // base64 글자 수. 약 12KB
+/** 저장 정책: 480×480 정사각형, 한 장당 약 70KB 이하 (학생·교사 같음) */
+export const PHOTO_SIZE = 480;
+export const PHOTO_MAX_CHARS = 96000; // base64 글자 수. 약 70KB
 const VIEW = 280; // 화면에 보이는 자르기 영역(px)
 
 /** 교사 사진: 크게 보기에서도 선명하도록 480×480, 약 70KB 이하 */
@@ -15,7 +15,7 @@ function encode(canvas: HTMLCanvasElement, maxChars = PHOTO_MAX_CHARS): string {
   const types = canvas.toDataURL("image/webp", 0.8).startsWith("data:image/webp") ? ["image/webp"] : ["image/jpeg"];
   let out = "";
   for (const type of types)
-    for (let q = maxChars > PHOTO_MAX_CHARS ? 0.9 : 0.82; q >= 0.3; q -= 0.08) {
+    for (let q = 0.9; q >= 0.3; q -= 0.08) {
       out = canvas.toDataURL(type, q);
       if (out.length <= maxChars) return out;
     }

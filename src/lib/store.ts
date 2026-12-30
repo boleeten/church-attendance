@@ -778,7 +778,7 @@ export function moveStudents(ids: string[], classId: string): string | null {
 }
 
 /** 사진은 잘라서 줄인 작은 이미지(약 12KB 이하)만 받는다. 학생당 1장이며 바꾸면 이전 사진은 덮어쓴다. */
-export const PHOTO_LIMIT_CHARS = 24000;
+export const PHOTO_LIMIT_CHARS = 100000; // 480×480, 약 70KB
 
 export function setStudentPhoto(id: string, photo: string | null): string | null {
   const s = data.students.find((x) => x.id === id);
