@@ -864,3 +864,15 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .faces-sec:not(.faces-sec + .faces-sec) { margin-top: 16px; }
 /* 교사 홈: 마지막 교사 묶음 아래 여백 */
 .faces-sec:last-of-type { margin-bottom: 24px; }
+/* 일정 참석 확인·댓글 */
+.ev-resp { border-top: 1px solid var(--border); padding-top: 16px; }
+.ev-resp-wrap { padding: 0 4px 4px; }
+.ev-rsvp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ev-rsvp-btn { padding: 10px 0; border-radius: 10px; border: 1px solid var(--border); background: #fff; font-weight: 600; color: var(--text); cursor: pointer; }
+.ev-rsvp-btn.on.yes { background: #dcf3e6; border-color: #17603a; color: #17603a; }
+.ev-rsvp-btn.on.no { background: #fde3e3; border-color: #a12a2a; color: #a12a2a; }
+.ev-rsvp-btn.on.maybe { background: #fdeec9; border-color: #7a4b00; color: #7a4b00; }
+.ev-cmt { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.ev-cmt-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.ev-cmt-new textarea { flex: 1; min-width: 0; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; }
+.ev-cmt-new { align-items: flex-end; }

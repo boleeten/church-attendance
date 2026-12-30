@@ -5,7 +5,7 @@ import { toast } from "../lib/remote";
 import { deleteEvents, pushEvent, refreshEvents, restoreEvents, saveEvent, useData, useMe, type EventInput } from "../lib/store";
 import type { CalendarEvent } from "../lib/types";
 import { Button, Icon, Modal, Sheet, Switch, useEscape } from "../ui";
-import { EventInfo, EventRow, MonthDots, MonthList, PeriodNav } from "../ui/CalendarParts";
+import { EventInfo, EventResponses, EventRow, MonthDots, MonthList, PeriodNav } from "../ui/CalendarParts";
 import { DatePick, ListPick, TimePick } from "../ui/Pickers";
 import { Page } from "./AdminApp";
 
@@ -13,8 +13,8 @@ const LANES = 3;
 type Rect = { left: number; top: number; right: number; bottom: number };
 type Editing = { id?: string; init: EventInput; at?: Rect };
 
-const blank = (from: string, to = from): EventInput => ({ title: "", category: DEFAULT_TAG, place: null, memo: null, startDate: from, endDate: to, startTime: null, endTime: null });
-const toInput = ({ title, category, place, memo, startDate, endDate, startTime, endTime }: CalendarEvent): EventInput => ({ title, category, place, memo, startDate, endDate, startTime, endTime });
+const blank = (from: string, to = from): EventInput => ({ title: "", category: DEFAULT_TAG, place: null, memo: null, startDate: from, endDate: to, startTime: null, endTime: null, rsvp: false });
+const toInput = ({ title, category, place, memo, startDate, endDate, startTime, endTime, rsvp }: CalendarEvent): EventInput => ({ title, category, place, memo, startDate, endDate, startTime, endTime, rsvp: !!rsvp });
 
 /** 넓은 화면(PC)인지. 관리자 화면의 모바일 기준(860px)과 같다 */
 function useWide() {
@@ -116,7 +116,7 @@ export function Calendar() {
           <div className="card list">{eventsOn(d, dayList).map((e) => <EventRow key={e.id} e={e} onOpen={() => openEvent(e)} />)}</div>
         </Modal>
       )}
-      {viewing && <Modal title="일정" onClose={() => setView(null)}><EventInfo e={viewing} /></Modal>}
+      {viewing && <Modal title="일정" onClose={() => setView(null)}><EventInfo e={viewing}><EventResponses e={viewing} /></EventInfo></Modal>}
       {edit && (
         <Editor key={`${edit.id ?? "new"}${edit.init.startDate}${edit.init.endDate}`} edit={edit} wide={wide} onClose={() => setEdit(null)}
           onSaved={(e) => pick(e.startDate)}
@@ -343,6 +343,7 @@ function Editor({ edit, wide, onClose, onSaved, onCopy, onDeleted }: { edit: Edi
       <Row icon="note" name="메모" top>
         <textarea value={v.memo ?? ""} maxLength={EVENT_MEMO_MAX} rows={6} placeholder="준비물, 안내 사항, 사이트 주소 (선택)" aria-label="메모" onChange={(e) => set({ memo: e.target.value || null })} />
       </Row>
+      <div className="row between"><span className="muted">참석 확인 요청 (교사가 참석·불참·확인 중으로 답변)</span><Switch on={!!v.rsvp} onChange={(on) => set({ rsvp: on })} label="참석 확인 요청" /></div>
       <div className="row between"><span className="muted">저장할 때 교사에게 휴대폰 알림 보내기</span><Switch on={notify} onChange={setNotify} label="교사에게 휴대폰 알림 보내기" /></div>
       {err && <p className="t-xs c-error" role="alert">{err}</p>}
       {ask ? (
@@ -363,8 +364,10 @@ function Editor({ edit, wide, onClose, onSaved, onCopy, onDeleted }: { edit: Edi
       )}
     </form>
   );
-  if (!wide) return <Sheet onClose={close}>{form}</Sheet>;
-  return <Popover at={at} onClose={close} label={id ? "일정 수정" : "일정 등록"}>{form}</Popover>;
+  // 이미 있는 일정이면 아래에 참석 답변과 댓글을 보여 준다
+  const body = current ? <>{form}<div className="ev-resp-wrap"><EventResponses e={current} admin /></div></> : form;
+  if (!wide) return <Sheet onClose={close}>{body}</Sheet>;
+  return <Popover at={at} onClose={close} label={id ? "일정 수정" : "일정 등록"}>{body}</Popover>;
 }
 
 function Row({ icon, name, top, wrap, children }: { icon: string; name: string; top?: boolean; wrap?: boolean; children: React.ReactNode }) {

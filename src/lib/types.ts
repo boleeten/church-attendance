@@ -166,6 +166,23 @@ export interface Settings {
 }
 
 /** 초등부 일정 (관리자가 등록, 교사는 보기만) */
+export type ReplyAnswer = "yes" | "no" | "maybe";
+export interface EventReply {
+  /** `${eventId}:${userId}` */
+  id: string;
+  eventId: string;
+  userId: string;
+  answer: ReplyAnswer;
+  updatedAt: string;
+}
+export interface EventComment {
+  id: string;
+  eventId: string;
+  userId: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface CalendarEvent {
   id: string;
   title: string;
@@ -180,6 +197,8 @@ export interface CalendarEvent {
   endTime: string | null;
   /** 반복으로 함께 만든 일정끼리 같은 값. 앞부분이 반복 종류다 (lib/calendar.ts 의 seriesText) */
   seriesId?: string | null;
+  /** 참석 확인 요청: 켜면 교사가 참석·불참·확인 중으로 답한다 */
+  rsvp?: boolean;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -208,6 +227,10 @@ export interface Data {
   receipts?: MessageReceipt[];
   /** 캘린더 일정 */
   events?: CalendarEvent[];
+  /** 일정 참석 답변 (교사마다 일정당 하나) */
+  eventReplies?: EventReply[];
+  /** 일정 댓글 */
+  eventComments?: EventComment[];
   settings: Settings;
 }
 

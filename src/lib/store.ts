@@ -6,7 +6,7 @@ import { flushWrites, remote, remoteEnabled, toast, type LiveChange } from "./re
 import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
 import { formatPhone } from "./phone";
-import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type CalendarEvent, type Data, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type User } from "./types";
+import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type CalendarEvent, type Data, type EventComment, type EventReply, type ReplyAnswer, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type User } from "./types";
 
 const DATA_KEY = "ca-demo-v14";
 const SESSION_KEY = "ca-session";
@@ -1170,7 +1170,7 @@ export function importBackup(json: string): string | null {
 }
 
 // ───────── 캘린더 (기획: docs/캘린더-기획안.md) ─────────
-export type EventInput = Pick<CalendarEvent, "title" | "category" | "place" | "memo" | "startDate" | "endDate" | "startTime" | "endTime">;
+export type EventInput = Pick<CalendarEvent, "title" | "category" | "place" | "memo" | "startDate" | "endDate" | "startTime" | "endTime" | "rsvp">;
 
 const eventError = (err: string) =>
   /calendar_events/.test(err) && /exist|schema cache|find the table/i.test(err)
@@ -1214,10 +1214,10 @@ export async function saveEvent(input: EventInput, id?: string, opt: { repeat?: 
   }
   if (opt.following && before) {
     const move = diffDays(before.startDate, ev.startDate);
-    const { category, place, memo, startTime, endTime, updatedAt } = ev;
+    const { category, place, memo, startTime, endTime, updatedAt, rsvp } = ev;
     const rest = seriesFrom(data, before).filter((e) => e.id !== ev.id).map((e) => {
       const startDate = addDays(e.startDate, move);
-      return { ...e, title, category, place, memo, startTime, endTime, updatedAt, startDate, endDate: addDays(startDate, span) };
+      return { ...e, title, category, place, memo, startTime, endTime, updatedAt, rsvp, startDate, endDate: addDays(startDate, span) };
     });
     return putEvents([ev, ...rest], ` · 이후 반복 ${rest.length}개 포함`);
   }
@@ -1264,10 +1264,69 @@ export async function deleteEvents(list: CalendarEvent[]): Promise<string | null
 
 /** 다른 사람이 바꾼 일정을 다시 받는다 (홈·캘린더를 열 때) */
 export async function refreshEvents() {
-  const list = await remote.events();
-  if (!list) return;
-  data.events = list;
+  const [list, extras] = await Promise.all([remote.events(), remote.eventExtras()]);
+  if (list) data.events = list;
+  if (extras) {
+    data.eventReplies = extras.replies;
+    data.eventComments = extras.comments;
+  }
+  if (list || extras) emit();
+}
+
+// ── 참석 확인·일정 댓글 ──
+export const EVENT_COMMENT_MAX = 500;
+const extraError = (what: string, err: string) =>
+  /calendar_(replies|comments)/.test(err) && /exist|schema cache|find the table/i.test(err)
+    ? "DB에 참석 확인·댓글 표가 아직 없습니다. Supabase SQL Editor에서 안내된 SQL을 먼저 실행해 주세요."
+    : `${what}을 저장하지 못했습니다. (${err})`;
+
+/** 내 참석 답변을 저장한다. 같은 답을 다시 누르면 답변을 지운다 */
+export async function replyEvent(eventId: string, answer: ReplyAnswer): Promise<string | null> {
+  if (!userId) return "로그인이 필요합니다.";
+  const id = `${eventId}:${userId}`;
+  const before = data.eventReplies ?? [];
+  const cur = before.find((r) => r.id === id);
+  if (cur?.answer === answer) {
+    data.eventReplies = before.filter((r) => r.id !== id);
+    emit();
+    const r = await remote.removeIn("calendar_replies", [id]);
+    if (typeof r === "string") { data.eventReplies = before; emit(); return extraError("답변", r); }
+    return null;
+  }
+  const row: EventReply = { id, eventId, userId, answer, updatedAt: now() };
+  data.eventReplies = [...before.filter((r) => r.id !== id), row];
   emit();
+  const err = await remote.upsertMany("calendar_replies", [row]);
+  if (err) { data.eventReplies = before; emit(); return extraError("답변", err); }
+  return null;
+}
+
+export async function addEventComment(eventId: string, body: string): Promise<string | null> {
+  if (!userId) return "로그인이 필요합니다.";
+  const text = body.trim();
+  if (!text) return "댓글을 입력해 주세요.";
+  if (text.length > EVENT_COMMENT_MAX) return `댓글은 ${EVENT_COMMENT_MAX}자까지 쓸 수 있습니다.`;
+  const row: EventComment = { id: `ec_${Date.now().toString(36)}${uid()}`, eventId, userId, body: text, createdAt: now() };
+  const before = data.eventComments ?? [];
+  data.eventComments = [...before, row];
+  emit();
+  const err = await remote.upsertMany("calendar_comments", [row]);
+  if (err) { data.eventComments = before; emit(); return extraError("댓글", err); }
+  return null;
+}
+
+/** 댓글은 쓴 사람이나 관리자가 지운다 */
+export async function deleteEventComment(id: string): Promise<string | null> {
+  const before = data.eventComments ?? [];
+  data.eventComments = before.filter((c) => c.id !== id);
+  emit();
+  const r = await remote.removeIn("calendar_comments", [id]);
+  if (typeof r === "string" || r === 0) {
+    data.eventComments = before;
+    emit();
+    return typeof r === "string" ? `댓글을 지우지 못했습니다. (${r})` : "삭제 권한이 없거나 이미 삭제되었습니다.";
+  }
+  return null;
 }
 
 /** 교사들의 휴대폰으로 일정 알림을 보내고 결과 문구를 돌려준다 */

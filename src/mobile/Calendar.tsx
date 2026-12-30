@@ -4,7 +4,7 @@ import { addDays, addMonths, dayTitle, monthEvents, eventsOn, firstPick, monthOf
 import { todayISO } from "../lib/date";
 import { refreshEvents, useData } from "../lib/store";
 import { Button, Icon, Seg, Sheet } from "../ui";
-import { EventInfo, EventRow, MonthDots, MonthList, PeriodNav, useSwipe } from "../ui/CalendarParts";
+import { EventInfo, EventResponses, EventRow, MonthDots, MonthList, PeriodNav, useSwipe } from "../ui/CalendarParts";
 import { AppBar, HEAD_TABS, Phone, TEACHER_TABS } from "./Shell";
 
 /** 홈 화면의 일정 카드: 이번 달과 다음 달 일정을 모두 보여 준다 */
@@ -87,7 +87,7 @@ export function TeacherCalendar({ base }: { base: "/t" | "/h" }) {
       </div>
       {open && (
         <Sheet onClose={close}>
-          <EventInfo e={open}><Button variant="outline" size="l" block onClick={close}>닫기</Button></EventInfo>
+          <EventInfo e={open}><EventResponses e={open} /><Button variant="outline" size="l" block onClick={close}>닫기</Button></EventInfo>
         </Sheet>
       )}
     </Phone>
