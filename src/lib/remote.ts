@@ -158,7 +158,7 @@ const LIVE_TABLES = ["student_marks", "teacher_marks", "sessions"] as const;
 /** 공개 신청 페이지(로그인 없음): 지금 신청을 받는 회차 */
 export async function openBibleRound(): Promise<BibleRound | null | "error"> {
   if (!sb) return null;
-  const { data, error } = await sb.from("bible_rounds").select("id,title,year,no,open,created_at").eq("open", true).order("created_at", { ascending: false }).limit(1);
+  const { data, error } = await sb.from("bible_rounds").select("id,title,year,no,intro,open,created_at").eq("open", true).order("created_at", { ascending: false }).limit(1);
   if (error) return "error";
   return data?.[0] ? (mapKeys(data[0], camel) as unknown as BibleRound) : null;
 }

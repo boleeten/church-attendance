@@ -3,6 +3,9 @@ import type { BibleApp, BibleRound, Data, Student } from "./types";
 
 export const BIBLE_HOPE_MAX = 500;
 /** 1년에 받을 수 있는 최대 회차 */
+/** 예배 시간: 1부 10시, 2부 12시 */
+export const BIBLE_WORSHIP: Record<number, string> = { 1: "초등부 10시 예배 참석", 2: "초등부 12시 예배 참석" };
+export const BIBLE_INTRO_MAX = 2000;
 export const BIBLE_ROUNDS_PER_YEAR = 3;
 /** 회차 정렬: 최근 연도·뒤 회차 먼저 */
 export const roundOrder = (a: BibleRound, b: BibleRound) => b.year - a.year || (b.no ?? 1) - (a.no ?? 1) || b.createdAt.localeCompare(a.createdAt);

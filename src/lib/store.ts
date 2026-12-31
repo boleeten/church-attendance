@@ -3,7 +3,7 @@ import { addDays, diffDays, newSeriesId, repeatDates, repeatLabel, seriesFrom, t
 import { classLong, classShort as deptClassShort, gradeName, gradesText, GRADES, GROUPS, LAST_GRADE, LOWER_GRADES } from "../config/dept";
 import { buildSeed, defaultSettings, TEMP_PASSWORD } from "./seed";
 import { flushWrites, openBibleRound, remote, remoteEnabled, submitBibleApp, toast, type LiveChange } from "./remote";
-import { BIBLE_HOPE_MAX, BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, roundOrder } from "./bible";
+import { BIBLE_HOPE_MAX, BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, roundOrder, BIBLE_INTRO_MAX } from "./bible";
 import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
 import { formatPhone } from "./phone";
@@ -39,7 +39,7 @@ function load(): Data {
         d.settings.year = Math.max(d.settings.year, defaultSettings().year);
         // 성경통독 기능 이전에 만든 데모 데이터: 신청을 받는 회차 하나를 넣어 둔다
         if (!d.bibleRounds) d.bibleRounds = [{ id: "br_demo", title: "2027년 6기 주빛", year: d.settings.year, no: 1, open: true, createdAt: new Date().toISOString() }];
-        d.bibleRounds.forEach((r) => { if (r.id === "br_demo" && /성경통독$/.test(r.title)) r.title = "2027년 6기 주빛"; });
+        d.bibleRounds.forEach((r) => { if (r.id === "br_demo" && /성경통독$/.test(r.title)) r.title = "2027년 6기 주빛"; if (r.id === "br_demo" && r.intro === undefined) r.intro = "샬롬~~~\n하루 한 장 성경 읽기 '주님을 따르는 말씀의 빛' 여정을 시작하고자 합니다.\n\n아래 내용을 잘 읽어 보시고, 함께할 친구들과 부모님들께서는 신청 기한 안에 꼭 신청해 주세요.\n\n기간 : (예시) 8. 31(월) ~ 12. 12(토) / 총 85일\n내용 : 하루 한 장 말씀 읽기\n본문 : (예시) 사사기, 룻기, 잠언, 고린도전후서\n문의 : 담당 선생님"; });
         d.bibleApps ??= [];
         return pruneNotifications(d);
       }
@@ -1335,7 +1335,7 @@ export async function saveBibleRound(r: Omit<BibleRound, "id" | "createdAt"> & {
   const sameYear = before.filter((x) => x.id !== r.id && x.year === r.year);
   if (sameYear.some((x) => (x.no ?? 1) === no)) return `${r.year}년 ${no}회차는 이미 있습니다. 다른 회차를 골라 주세요.`;
   if (sameYear.length >= BIBLE_ROUNDS_PER_YEAR) return `${r.year}년에는 이미 ${BIBLE_ROUNDS_PER_YEAR}회차까지 있습니다. (1년에 최대 ${BIBLE_ROUNDS_PER_YEAR}회)`;
-  const row: BibleRound = { id: r.id ?? `br_${Date.now().toString(36)}${uid()}`, title, year: r.year, no, open: r.open, createdAt: old?.createdAt ?? now() };
+  const row: BibleRound = { id: r.id ?? `br_${Date.now().toString(36)}${uid()}`, title, year: r.year, no, intro: (r.intro ?? "").trim().slice(0, BIBLE_INTRO_MAX), open: r.open, createdAt: old?.createdAt ?? now() };
   const closed = row.open ? before.filter((x) => x.id !== row.id && x.open).map((x) => ({ ...x, open: false })) : [];
   data.bibleRounds = [row, ...before.filter((x) => x.id !== row.id).map((x) => closed.find((c) => c.id === x.id) ?? x)].sort(roundOrder);
   emit();
@@ -1431,16 +1431,22 @@ export async function bibleOpenRound(): Promise<BibleRound | null | "error"> {
 }
 
 /** 공개 신청 페이지에서 신청서를 넣는다 */
-export async function submitBible(roundId: string, f: { name: string; groupNo: number | null; grade: number | null; classNo: number | null; phone: string; hope: string }): Promise<string | null> {
+export async function submitBible(roundId: string, f: { name: string; groupNo: number | null; grade: number | null; newFriend: boolean; classNo: number | null; phone: string; hope: string; pledgeStudent: string; pledgeParent: string }): Promise<string | null> {
   const name = f.name.trim();
-  if (!name) return "아이 이름을 입력해 주세요.";
+  if (!f.groupNo) return "몇 시 예배에 참석하는지 골라 주세요.";
+  if (!f.newFriend && !f.grade) return "학년을 골라 주세요. 처음 온 친구라면 '새친구'를 골라 주세요.";
+  if (!f.newFriend && !f.classNo) return "반을 골라 주세요.";
+  if (!name) return "이름을 입력해 주세요.";
   if (name.length > 30) return "이름이 너무 깁니다.";
-  if (!f.groupNo) return "1부·2부 중 예배 드리는 곳을 골라 주세요.";
-  if (!f.grade) return "학년을 골라 주세요.";
-  const phone = formatPhone(f.phone);
-  if (phone.replace(/\D/g, "").length < 10) return "보호자 연락처를 정확히 입력해 주세요.";
+  const phone = f.phone ? formatPhone(f.phone) : "";
+  if (f.newFriend && phone.replace(/\D/g, "").length < 10) return "새친구는 연락드릴 보호자 연락처를 적어 주세요.";
   const hope = f.hope.trim().slice(0, BIBLE_HOPE_MAX);
-  const row = { id: crypto.randomUUID(), roundId, name, groupNo: f.groupNo, grade: f.grade, classNo: f.classNo, phone, hope, source: "form" as const };
+  if (!hope) return "신청하게 된 동기를 적어 주세요.";
+  const pledgeStudent = f.pledgeStudent.trim().slice(0, 30);
+  if (!pledgeStudent) return "학생 서약에 학생 이름을 적어 주세요.";
+  const pledgeParent = f.pledgeParent.trim().slice(0, 30);
+  if (!pledgeParent) return "부모님 서약에 부모님 성함을 적어 주세요.";
+  const row = { id: crypto.randomUUID(), roundId, name, groupNo: f.groupNo, grade: f.newFriend ? null : f.grade, classNo: f.newFriend ? null : f.classNo, newFriend: f.newFriend, phone, hope, pledgeStudent, pledgeParent, source: "form" as const };
   if (remoteEnabled) {
     const err = await submitBibleApp(row);
     return err ? `신청하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (${err})` : null;

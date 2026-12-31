@@ -13,11 +13,13 @@ create table if not exists public.bible_rounds (
   title text not null check (char_length(title) between 1 and 40),
   year int not null check (year between 2000 and 2100),
   no int not null default 1 check (no between 1 and 3), -- 그해 몇 번째 모집 (1년에 최대 3회)
+  intro text not null default '' check (char_length(intro) <= 2000), -- 신청 페이지 안내문
   open boolean not null default false,
   created_at timestamptz not null default now()
 );
 -- 이 파일을 예전에 실행했어도 회차 칸을 더한다
 alter table public.bible_rounds add column if not exists no int not null default 1 check (no between 1 and 3);
+alter table public.bible_rounds add column if not exists intro text not null default '' check (char_length(intro) <= 2000);
 create unique index if not exists bible_rounds_year_no on public.bible_rounds (year, no);
 alter table public.bible_rounds enable row level security;
 drop policy if exists bible_rounds_read_open on public.bible_rounds;
@@ -40,12 +42,19 @@ create table if not exists public.bible_applications (
   student_id text references public.students (id) on delete set null,
   source text not null default 'form' check (source in ('form', 'import')),
   canceled boolean not null default false,
+  new_friend boolean not null default false,
+  pledge_student text not null default '' check (char_length(pledge_student) <= 30),
+  pledge_parent text not null default '' check (char_length(pledge_parent) <= 30),
   created_at timestamptz not null default now()
 );
 -- 이 파일을 예전에 실행했어도 예배(1부·2부) 칸을 더한다
 alter table public.bible_applications add column if not exists group_no int check (group_no between 1 and 2);
 -- 이 파일을 예전에 실행했어도 '취소됨' 칸을 더한다
 alter table public.bible_applications add column if not exists canceled boolean not null default false;
+-- 구글폼과 같은 항목: 새친구, 학생·부모님 서약
+alter table public.bible_applications add column if not exists new_friend boolean not null default false;
+alter table public.bible_applications add column if not exists pledge_student text not null default '' check (char_length(pledge_student) <= 30);
+alter table public.bible_applications add column if not exists pledge_parent text not null default '' check (char_length(pledge_parent) <= 30);
 create index if not exists bible_applications_round on public.bible_applications (round_id);
 create index if not exists bible_applications_student on public.bible_applications (student_id);
 alter table public.bible_applications enable row level security;

@@ -281,6 +281,8 @@ export interface BibleRound {
   year: number;
   /** 그해 몇 번째 모집인지 (1~3, 1년에 최대 3회) */
   no?: number;
+  /** 신청 페이지 맨 위 안내문 (기간·본문·문의 등) */
+  intro?: string;
   open: boolean;
   createdAt: string;
 }
@@ -300,6 +302,12 @@ export interface BibleApp {
   studentId?: string | null;
   /** form: 신청 페이지, import: 예전 구글폼 CSV */
   source: "form" | "import";
+  /** 학년에서 '새친구'를 고른 신청 (학년·반 없음) */
+  newFriend?: boolean;
+  /** 학생 서약: 학생이 적은 학생 이름 */
+  pledgeStudent?: string;
+  /** 부모님 서약: 부모님 성함 */
+  pledgeParent?: string;
   /** 취소된 신청서: 지우지 않고 남기되 명단·인원에서는 뺀다 */
   canceled?: boolean;
   createdAt: string;

@@ -1,6 +1,6 @@
 // 관리자: 성경통독 신청 관리 (회차·신청서·출석부 학생 연결·신청서 CSV 받기)
 import { useState } from "react";
-import { BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, roundLabel } from "../lib/bible";
+import { BIBLE_INTRO_MAX, BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, roundLabel } from "../lib/bible";
 import { GROUPS } from "../config/dept";
 import { fmtStamp } from "../lib/date";
 import { toast } from "../lib/remote";
@@ -56,11 +56,11 @@ export function Bible() {
   const exportCsv = () => {
     if (!round) return;
     download(`${round.title}_신청.csv`, toCSV([
-      ["신청일", "이름", "신청 부", "신청 학년", "신청 반", "보호자 연락처", "기대하는 점", "출석부 학생", "지금 반", "상태"],
+      ["신청일", "이름", "신청 예배", "신청 학년", "신청 반", "보호자 연락처", "신청 동기", "학생 서약", "부모님 서약", "출석부 학생", "지금 반", "상태"],
       ...apps.map((a) => {
         const s = d.students.find((x) => x.id === a.studentId);
         const c = s && d.classes.find((x) => x.id === s.classId);
-        return [fmtStamp(a.createdAt), a.name, a.groupNo ? `${a.groupNo}부` : "", a.grade ?? "", a.classNo ?? "", a.phone, a.hope, s?.name ?? "확인 필요", c ? classLabel(c) : "", a.canceled ? "취소됨" : "신청"];
+        return [fmtStamp(a.createdAt), a.name, a.groupNo ? `${a.groupNo}부` : "", a.newFriend ? "새친구" : a.grade ?? "", a.classNo ?? "", a.phone, a.hope, a.pledgeStudent ?? "", a.pledgeParent ?? "", s?.name ?? "확인 필요", c ? classLabel(c) : "", a.canceled ? "취소됨" : "신청"];
       }),
     ]));
   };
@@ -130,7 +130,7 @@ export function Bible() {
           </div>
           <div className="tablewrap">
             <table className="tbl">
-              <thead><tr><th>신청일</th><th>이름</th><th>신청 부·학년·반</th><th>보호자 연락처</th><th>기대하는 점</th><th>출석부 학생</th><th>관리</th></tr></thead>
+              <thead><tr><th>신청일</th><th>이름</th><th>신청 부·학년·반</th><th>보호자 연락처</th><th>신청 동기</th><th>서약 (학생 / 부모님)</th><th>출석부 학생</th><th>관리</th></tr></thead>
               <tbody>
                 {rows.map((a) => {
                   const m = a.studentId ? null : matchStudent(d, a, round);
@@ -141,9 +141,10 @@ export function Bible() {
                       <td>
                         <div className="row g6 wrap"><strong className="sb">{a.name}</strong>{a.canceled ? <Badge>취소됨</Badge> : (keys.get(dupKey(a)) ?? 0) > 1 && <Badge tone="warning">중복 의심</Badge>}{a.source === "import" && <Badge>구글폼</Badge>}</div>
                       </td>
-                      <td className="num">{a.groupNo ? `${a.groupNo}부 ` : ""}{a.grade ? `${a.grade}학년` : "-"}{a.classNo ? ` ${a.classNo}반` : ""}</td>
+                      <td className="num">{a.groupNo ? `${a.groupNo}부 ` : ""}{a.newFriend ? <Badge tone="fresh">새친구</Badge> : a.grade ? `${a.grade}학년` : "-"}{a.classNo ? ` ${a.classNo}반` : ""}</td>
                       <td className="num">{a.phone || "-"}</td>
                       <td className="t-sm" style={{ minWidth: 180, maxWidth: 280, whiteSpace: "pre-wrap" }}>{a.hope || <span className="muted">-</span>}</td>
+                      <td className="t-sm">{a.pledgeStudent || "-"} / {a.pledgeParent || "-"}</td>
                       <td>
                         <div className="col g4">
                           <SelectBox label={`${a.name} 연결할 학생`} value={a.studentId ?? ""} onChange={(v) => void linkBibleApp(a.id, v || null).then((err) => err && toast(err, "error"))}>
@@ -158,7 +159,7 @@ export function Bible() {
                     </tr>
                   );
                 })}
-                {!rows.length && <tr><td colSpan={7} className="empty">{apps.length ? "조건에 맞는 신청서가 없습니다." : "아직 신청서가 없습니다."}</td></tr>}
+                {!rows.length && <tr><td colSpan={8} className="empty">{apps.length ? "조건에 맞는 신청서가 없습니다." : "아직 신청서가 없습니다."}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -176,13 +177,14 @@ function RoundEditor({ round, year, onClose }: { round: BibleRound | null; year:
   const used = (yy: number) => (d.bibleRounds ?? []).filter((r) => r.year === yy && r.id !== round?.id).map((r) => r.no ?? 1);
   const [no, setNo] = useState(String(round?.no ?? (Array.from({ length: BIBLE_ROUNDS_PER_YEAR }, (_, i) => i + 1).find((n) => !used(year).includes(n)) ?? 1)));
   const [open, setOpen] = useState(round?.open ?? false);
+  const [intro, setIntro] = useState(round?.intro ?? "");
   const [err, setErr] = useState<string | null>(null);
   const count = round ? (d.bibleApps ?? []).filter((a) => a.roundId === round.id).length : 0;
   const save = async () => {
     const n = parseInt(y, 10);
     if (!(n >= 2000 && n <= 2100)) return setErr("학년도를 숫자로 입력해 주세요. 예: 2027");
     const before = new Set((d.bibleRounds ?? []).map((r) => r.id));
-    const e = await saveBibleRound({ id: round?.id, title, year: n, no: Number(no), open });
+    const e = await saveBibleRound({ id: round?.id, title, year: n, no: Number(no), intro, open });
     if (e) return setErr(e);
     onClose(round?.id ?? (d.bibleRounds ?? []).find((r) => !before.has(r.id))?.id);
   };
@@ -208,6 +210,9 @@ function RoundEditor({ round, year, onClose }: { round: BibleRound | null; year:
             {Array.from({ length: BIBLE_ROUNDS_PER_YEAR }, (_, i) => i + 1).map((n) => <option key={n} value={String(n)}>{n}회차{used(parseInt(y, 10)).includes(n) ? " (이미 있음)" : ""}</option>)}
           </SelectBox>
           <span className="t-xs muted">신청서의 학년을 이 학년도 기준으로 보고, 지금 학년으로 바꿔 학생을 찾습니다.</span></div>
+        <div className="field"><label>신청 페이지 안내문</label>
+          <textarea className="area" rows={8} value={intro} maxLength={BIBLE_INTRO_MAX} placeholder={"예) 샬롬~~~\n기간 : 8. 31(월) ~ 12. 12(토) / 총 85일\n내용 : 하루 한 장 말씀 읽기\n본문 : 사사기, 룻기, 잠언\n문의 : 담당 선생님 (연락처)"} onChange={(e) => setIntro(e.target.value)} />
+          <span className="t-xs muted">신청 페이지 맨 위에 그대로(줄바꿈 포함) 보입니다. 기간·본문·신청 기한·문의처를 적어 주세요.</span></div>
         <div className="row between g8" style={{ alignItems: "center" }}><span className="t-sm">신청 받기 <span className="muted">(켜면 다른 회차는 닫힙니다)</span></span><Switch on={open} onChange={setOpen} label="신청 받기" /></div>
         {err && <p className="t-sm c-error" role="alert">{err}</p>}
       </div>
@@ -238,10 +243,10 @@ function Roster({ d, apps: all, title }: { d: Data; apps: BibleApp[]; title: str
   const noClass = linked.filter((x) => !d.classes.some((c) => c.id === x.s.classId));
   const groups = [...new Set(byClass.map((x) => x.c.group))];
   const exportCsv = () => download(`${title}_${grp ? `${grp}부_` : ""}신청자명단.csv`, toCSV([
-    ["부", "학년", "반", "이름", "보호자 연락처", "기대하는 점"],
+    ["부", "학년", "반", "이름", "보호자 연락처", "신청 동기"],
     ...byClass.flatMap(({ c, list }) => list.map(({ s, a }) => [`${c.group}부`, c.grade, c.no, s.name, s.guardianPhone || a.phone, a.hope])),
     ...noClass.map(({ s, a }) => ["", "", "미배정", s.name, s.guardianPhone || a.phone, a.hope]),
-    ...unlinked.map((a) => [a.groupNo ? `${a.groupNo}부` : "", a.grade ?? "", "확인 필요", a.name, a.phone, a.hope]),
+    ...unlinked.map((a) => [a.groupNo ? `${a.groupNo}부` : "", a.newFriend ? "새친구" : a.grade ?? "", "확인 필요", a.name, a.phone, a.hope]),
   ]));
   return (
     <section className="panel col g16">
@@ -259,7 +264,7 @@ function Roster({ d, apps: all, title }: { d: Data; apps: BibleApp[]; title: str
       {(linked.length > 0 || unlinked.length > 0) && (
         <div className="tablewrap">
           <table className="tbl roster-tbl">
-            <thead><tr><th style={{ width: 56 }}>번호</th><th>이름</th><th>보호자 연락처</th><th>기대하는 점</th><th>신청일</th></tr></thead>
+            <thead><tr><th style={{ width: 56 }}>번호</th><th>이름</th><th>보호자 연락처</th><th>신청 동기</th><th>신청일</th></tr></thead>
             <tbody>
               {byClass.flatMap(({ c, list }) => [
                 <tr key={`c${c.id}`} className="roster-group"><td colSpan={5}>{classLabel(c)} <span className="muted">· {list.length}명</span></td></tr>,
@@ -271,7 +276,7 @@ function Roster({ d, apps: all, title }: { d: Data; apps: BibleApp[]; title: str
               ]}
               {unlinked.length > 0 && [
                 <tr key="check" className="roster-group roster-check"><td colSpan={5}>확인 필요 (출석부와 연결 안 됨) <span className="muted">· {unlinked.length}명 · '신청서 관리'에서 학생을 고르면 반으로 옮겨집니다</span></td></tr>,
-                ...unlinked.map((a, k) => <RosterRow key={a.id} no={k + 1} name={`${a.name}${a.grade ? ` (${a.groupNo ? `${a.groupNo}부 ` : ""}${a.grade}학년)` : ""}`} phone={a.phone} a={a} />),
+                ...unlinked.map((a, k) => <RosterRow key={a.id} no={k + 1} name={`${a.name}${a.newFriend ? ` (${a.groupNo ? `${a.groupNo}부 ` : ""}새친구)` : a.grade ? ` (${a.groupNo ? `${a.groupNo}부 ` : ""}${a.grade}학년)` : ""}`} phone={a.phone} a={a} />),
               ]}
             </tbody>
           </table>
