@@ -145,7 +145,7 @@ export function Bible() {
                         <div className="col g4">
                           <SelectBox label={`${a.name} 연결할 학생`} value={a.studentId ?? ""} onChange={(v) => void linkBibleApp(a.id, v || null).then((err) => err && toast(err, "error"))}>
                             <option value="">확인 필요 (연결 안 함)</option>
-                            {same.map((s) => <option key={s.id} value={s.id}>★ {stuLabel(d, s)}</option>)}
+                            {same.map((s) => <option key={s.id} value={s.id}>{stuLabel(d, s)} (이름 같음)</option>)}
                             {sorted.filter((s) => !same.includes(s)).map((s) => <option key={s.id} value={s.id}>{stuLabel(d, s)}</option>)}
                           </SelectBox>
                           {m && <span className="t-xs muted">{m.student ? `추천: ${stuLabel(d, m.student)} (${m.why})` : m.why}</span>}
