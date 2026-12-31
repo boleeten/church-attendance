@@ -85,3 +85,8 @@ export function bibleTitlesOf(d: Data, studentId: string): string[] {
   const ids = new Set((d.bibleApps ?? []).filter((a) => a.studentId === studentId && !a.canceled).map((a) => a.roundId));
   return (d.bibleRounds ?? []).filter((r) => ids.has(r.id)).sort((a, b) => b.year - a.year || b.createdAt.localeCompare(a.createdAt)).map((r) => r.title);
 }
+
+/** 목록용 짧은 이름: '2027년 6기 주빛' → '6기 주빛' (취소·미연결 신청은 빼고, 최근 회차 먼저) */
+export function bibleTagsOf(d: Data, studentId: string): string[] {
+  return bibleTitlesOf(d, studentId).map((t) => t.replace(/^\s*\d{4}\s*년\s*/, "").trim() || t);
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { bibleTitlesOf } from "../lib/bible";
+import { bibleTagsOf, bibleTitlesOf } from "../lib/bible";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { addWeeks, currentSunday, todayISO, fmtBirth, fmtDateTimeKo, fmtDot, fmtKo, fmtMD, fmtStamp, sundaysOfMonth, ym } from "../lib/date";
 import { enablePush, pushPermission, sendTestNotification } from "../lib/push";
@@ -339,7 +339,7 @@ export function StudentList() {
                 <div className="row g12">
                   <Avatar name={s.name} photo={s.photo} />
                   <div className="col g4 grow" style={{ minWidth: 0 }}>
-                    <strong className="t-base sb ellipsis">{s.name}</strong>
+                    <span className="row g6" style={{ minWidth: 0 }}><strong className="t-base sb ellipsis">{s.name}</strong>{bibleTagsOf(d, s.id).map((t) => <Badge key={t} tone="fresh">{t}</Badge>)}</span>
                     <span className="row g6 t-xs muted">최근 <Badge tone={m === "P" ? "success" : m === "A" ? "error" : "neutral"}>{m === "P" ? "출석" : m === "A" ? "결석" : "미확인"}</Badge></span>
                   </div>
                   <Link to={`/t/students/${s.id}`} className="btn outline s" aria-label={`${s.name} 학생 상세정보`}>학생 상세정보</Link>
