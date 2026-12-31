@@ -241,27 +241,45 @@ function Roster({ d, apps, title }: { d: Data; apps: BibleApp[]; title: string }
         <Button variant="outline" size="s" disabled={!linked.length && !unlinked.length} onClick={exportCsv}><Icon name="download" size={14} />명단 CSV 다운로드</Button>
       </div>
       {!linked.length && !unlinked.length && <p className="empty">아직 신청자가 없습니다.</p>}
-      <div className="bible-roster">
-        {byClass.map(({ c, list }) => (
-          <div key={c.id} className="card pad col g8">
-            <div className="row between"><strong className="sb">{classLabel(c)}</strong><span className="t-sm muted">{list.length}명</span></div>
-            <div className="row g6 wrap">{list.map(({ s }) => <Badge key={s.id} tone="info">{s.name}</Badge>)}</div>
-          </div>
-        ))}
-        {noClass.length > 0 && (
-          <div className="card pad col g8">
-            <div className="row between"><strong className="sb">반 미배정</strong><span className="t-sm muted">{noClass.length}명</span></div>
-            <div className="row g6 wrap">{noClass.map(({ s }) => <Badge key={s.id}>{s.name}</Badge>)}</div>
-          </div>
-        )}
-        {unlinked.length > 0 && (
-          <div className="card pad col g8">
-            <div className="row between"><strong className="sb">확인 필요 (출석부와 연결 안 됨)</strong><span className="t-sm muted">{unlinked.length}명</span></div>
-            <div className="row g6 wrap">{unlinked.map((a) => <Badge key={a.id} tone="warning">{a.name}{a.grade ? ` · ${a.groupNo ? `${a.groupNo}부 ` : ""}${a.grade}학년` : ""}</Badge>)}</div>
-            <span className="t-xs muted">'신청서 관리'에서 학생을 골라 연결하면 반 명단으로 옮겨집니다.</span>
-          </div>
-        )}
-      </div>
+      {(linked.length > 0 || unlinked.length > 0) && (
+        <div className="tablewrap">
+          <table className="tbl roster-tbl">
+            <thead><tr><th style={{ width: 56 }}>번호</th><th>이름</th><th>보호자 연락처</th><th>기대하는 점</th><th>신청일</th></tr></thead>
+            <tbody>
+              {groups.map((g) => {
+                const cls = byClass.filter((x) => x.c.group === g);
+                return [
+                  <tr key={`g${g}`} className="roster-group"><td colSpan={5}>{g}부 <span className="muted">· {cls.reduce((n, x) => n + x.list.length, 0)}명</span></td></tr>,
+                  ...cls.flatMap(({ c, list }) => [
+                    <tr key={`c${c.id}`} className="roster-class"><td colSpan={5}>{c.grade}학년 {c.no}반 <span className="muted">· {list.length}명</span></td></tr>,
+                    ...list.map(({ s, a }, k) => <RosterRow key={s.id} no={k + 1} name={s.name} phone={s.guardianPhone || a.phone} a={a} />),
+                  ]),
+                ];
+              })}
+              {noClass.length > 0 && [
+                <tr key="none" className="roster-group"><td colSpan={5}>반 미배정 <span className="muted">· {noClass.length}명</span></td></tr>,
+                ...noClass.map(({ s, a }, k) => <RosterRow key={s.id} no={k + 1} name={s.name} phone={s.guardianPhone || a.phone} a={a} />),
+              ]}
+              {unlinked.length > 0 && [
+                <tr key="check" className="roster-group roster-check"><td colSpan={5}>확인 필요 (출석부와 연결 안 됨) <span className="muted">· {unlinked.length}명 · '신청서 관리'에서 학생을 고르면 반으로 옮겨집니다</span></td></tr>,
+                ...unlinked.map((a, k) => <RosterRow key={a.id} no={k + 1} name={`${a.name}${a.grade ? ` (${a.groupNo ? `${a.groupNo}부 ` : ""}${a.grade}학년)` : ""}`} phone={a.phone} a={a} />),
+              ]}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
+  );
+}
+
+function RosterRow({ no, name, phone, a }: { no: number; name: string; phone: string; a: BibleApp }) {
+  return (
+    <tr>
+      <td className="num muted">{no}</td>
+      <td className="sb">{name}</td>
+      <td className="num">{phone || "-"}</td>
+      <td className="t-sm" style={{ minWidth: 180, maxWidth: 360, whiteSpace: "pre-wrap" }}>{a.hope || <span className="muted">-</span>}</td>
+      <td className="num t-sm">{fmtStamp(a.createdAt)}</td>
+    </tr>
   );
 }

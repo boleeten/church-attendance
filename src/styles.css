@@ -876,4 +876,6 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .ev-cmt-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .ev-cmt-new textarea { flex: 1; min-width: 0; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; font: inherit; }
 .ev-cmt-new { align-items: flex-end; }
-.bible-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.roster-tbl tr.roster-group td { background: var(--neutral-soft); font-weight: 700; padding-top: 10px; padding-bottom: 10px; }
+.roster-tbl tr.roster-class td { background: var(--canvas); font-weight: 600; padding-left: 20px; }
+.roster-tbl tr.roster-check td { color: var(--warning); }
