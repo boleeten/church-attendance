@@ -22,6 +22,9 @@ import { Accounts, NotifySettings, Sheets, YearSettings } from "./Settings";
 const DateCtx = createContext<{ date: string; setDate: (d: string) => void }>({ date: currentSunday(), setDate: () => {} });
 export const useAdminDate = () => useContext(DateCtx);
 
+/** 학년도·운영 설정 메뉴: 2027년 연말(진급·새 학년도) 때 다시 보이게 true로 */
+const SHOW_YEAR_MENU = false;
+
 const MENU = [
   ["", "home", "대시보드"],
   ["students", "users", "학생 관리"],
@@ -288,7 +291,7 @@ export default function AdminApp() {
             </div>
           </Link>
           <nav className="col g4" aria-label="관리자 메뉴">
-            {MENU.filter(([to]) => to !== "accounts" || u.roles.includes("super")).map(([to, icon, label]) => (
+            {MENU.filter(([to]) => (to !== "accounts" || u.roles.includes("super")) && (to !== "year" || SHOW_YEAR_MENU)).map(([to, icon, label]) => (
               <NavLink key={to} to={`/admin/${to}`} end={to === ""} onClick={() => setOpen(false)}>
                 <Icon name={icon} />
                 {label}
