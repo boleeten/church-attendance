@@ -1,3 +1,4 @@
+import { useCareLogIds } from "../lib/careLog";
 import { useEffect, useRef, useState } from "react";
 import { bibleTagsOf, bibleTitlesOf } from "../lib/bible";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -319,6 +320,7 @@ export function Notifications({ base }: { base: "/t" | "/h" }) {
 export function StudentList() {
   const d = useData();
   const { cls } = useMyClass();
+  const careIds = useCareLogIds();
   const [q, setQ] = useState("");
   const list = cls ? roster(d, cls.id).filter((s) => s.name.includes(q.trim())) : [];
   return (
@@ -337,7 +339,7 @@ export function StudentList() {
                 <div className="row g12">
                   <Avatar name={s.name} photo={s.photo} />
                   <div className="col g4 grow" style={{ minWidth: 0 }}>
-                    <span className="row g6" style={{ minWidth: 0 }}><strong className="t-base sb ellipsis">{s.name}</strong>{bibleTagsOf(d, s.id).map((t) => <Badge key={t} tone="fresh">{t}</Badge>)}</span>
+                    <span className="row g6" style={{ minWidth: 0 }}><strong className="t-base sb ellipsis">{s.name}</strong>{careIds.has(s.id) && <Badge tone="info">양육</Badge>}{bibleTagsOf(d, s.id).map((t) => <Badge key={t} tone="fresh">{t}</Badge>)}</span>
                   </div>
                   <Link to={`/t/students/${s.id}`} className="btn outline s" aria-label={`${s.name} 학생 상세정보`}>학생 상세정보</Link>
                 </div>
