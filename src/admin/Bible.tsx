@@ -262,7 +262,7 @@ function Roster({ d, apps: all, title }: { d: Data; apps: BibleApp[]; title: str
       </div>
       {!linked.length && !unlinked.length && <p className="empty">{grp ? `${grp}부 신청자가 없습니다.` : "아직 신청자가 없습니다."}</p>}
       {(linked.length > 0 || unlinked.length > 0) && (
-        <div className="tablewrap">
+        <div className="tablewrap roster-wrap">
           <table className="tbl roster-tbl">
             <thead><tr><th style={{ width: 56 }}>번호</th><th>이름</th><th>보호자 연락처</th><th>신청 동기</th><th>신청일</th></tr></thead>
             <tbody>

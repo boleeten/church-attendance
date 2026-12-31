@@ -879,3 +879,4 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .roster-tbl tr.roster-group td { background: var(--neutral-soft); font-weight: 700; padding-top: 10px; padding-bottom: 10px; }
 .roster-tbl tr.roster-class td { background: var(--canvas); font-weight: 600; padding-left: 20px; }
 .roster-tbl tr.roster-check td { color: var(--warning); }
+.tablewrap.roster-wrap { border-radius: 0; box-shadow: inset 0 1px 0 var(--border), inset 0 -1px 0 var(--border); }
