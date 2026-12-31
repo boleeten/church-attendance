@@ -39,10 +39,13 @@ create table if not exists public.bible_applications (
   hope text not null default '' check (char_length(hope) <= 500),
   student_id text references public.students (id) on delete set null,
   source text not null default 'form' check (source in ('form', 'import')),
+  canceled boolean not null default false,
   created_at timestamptz not null default now()
 );
 -- 이 파일을 예전에 실행했어도 예배(1부·2부) 칸을 더한다
 alter table public.bible_applications add column if not exists group_no int check (group_no between 1 and 2);
+-- 이 파일을 예전에 실행했어도 '취소됨' 칸을 더한다
+alter table public.bible_applications add column if not exists canceled boolean not null default false;
 create index if not exists bible_applications_round on public.bible_applications (round_id);
 create index if not exists bible_applications_student on public.bible_applications (student_id);
 alter table public.bible_applications enable row level security;
@@ -51,7 +54,7 @@ alter table public.bible_applications enable row level security;
 drop policy if exists bible_applications_submit on public.bible_applications;
 create policy bible_applications_submit on public.bible_applications for insert to anon, authenticated
   with check (
-    source = 'form' and student_id is null
+    source = 'form' and student_id is null and not canceled
     and exists (select 1 from public.bible_rounds r where r.id = round_id and r.open)
   );
 -- 교사·관리자는 읽고, 관리자만 고치고(학생 연결)·가져오고·지운다

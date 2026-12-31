@@ -4,7 +4,7 @@ import { BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, roundLabel } from "../lib/
 import { fmtStamp } from "../lib/date";
 import { toast } from "../lib/remote";
 import { download, toCSV } from "../lib/stats";
-import { autoLinkBibleApps, classLabel, deleteBibleApps, deleteBibleRound, linkBibleApp, saveBibleRound, useData } from "../lib/store";
+import { autoLinkBibleApps, classLabel, deleteBibleRound, setBibleCanceled, linkBibleApp, saveBibleRound, useData } from "../lib/store";
 import type { BibleApp, BibleRound, Data, Student } from "../lib/types";
 import { Badge, Button, Icon, Modal, Switch } from "../ui";
 import { Page } from "./AdminApp";
@@ -27,11 +27,12 @@ export function Bible() {
   const [tab, setTab] = useState<"apps" | "roster">("apps");
 
   const apps = (d.bibleApps ?? []).filter((a) => a.roundId === round?.id);
+  const active = apps.filter((a) => !a.canceled);
   const keys = new Map<string, number>();
-  apps.forEach((a) => keys.set(dupKey(a), (keys.get(dupKey(a)) ?? 0) + 1));
-  const linked = apps.filter((a) => a.studentId).length;
+  active.forEach((a) => keys.set(dupKey(a), (keys.get(dupKey(a)) ?? 0) + 1));
+  const linked = active.filter((a) => a.studentId).length;
   const rows = apps
-    .filter((a) => (show === "linked" ? a.studentId : show === "check" ? !a.studentId : show === "dup" ? (keys.get(dupKey(a)) ?? 0) > 1 : true))
+    .filter((a) => (show === "canceled" ? a.canceled : show === "" ? true : !a.canceled && (show === "linked" ? a.studentId : show === "check" ? !a.studentId : (keys.get(dupKey(a)) ?? 0) > 1)))
     .filter((a) => !q || a.name.includes(q.trim()) || a.phone.replace(/\D/g, "").includes(q.replace(/\D/g, "") || "\u0000"))
     .slice()
     .reverse();
@@ -54,17 +55,17 @@ export function Bible() {
   const exportCsv = () => {
     if (!round) return;
     download(`${round.title}_신청.csv`, toCSV([
-      ["신청일", "이름", "신청 부", "신청 학년", "신청 반", "보호자 연락처", "기대하는 점", "출석부 학생", "지금 반", "들어온 곳"],
+      ["신청일", "이름", "신청 부", "신청 학년", "신청 반", "보호자 연락처", "기대하는 점", "출석부 학생", "지금 반", "상태"],
       ...apps.map((a) => {
         const s = d.students.find((x) => x.id === a.studentId);
         const c = s && d.classes.find((x) => x.id === s.classId);
-        return [fmtStamp(a.createdAt), a.name, a.groupNo ? `${a.groupNo}부` : "", a.grade ?? "", a.classNo ?? "", a.phone, a.hope, s?.name ?? "확인 필요", c ? classLabel(c) : "", a.source === "import" ? "구글폼" : "신청 페이지"];
+        return [fmtStamp(a.createdAt), a.name, a.groupNo ? `${a.groupNo}부` : "", a.grade ?? "", a.classNo ?? "", a.phone, a.hope, s?.name ?? "확인 필요", c ? classLabel(c) : "", a.canceled ? "취소됨" : "신청"];
       }),
     ]));
   };
-  const remove = async (a: BibleApp) => {
-    if (!window.confirm(`${a.name} 신청서를 지울까요? 되돌릴 수 없습니다.`)) return;
-    const err = await deleteBibleApps([a.id]);
+  const toggleCancel = async (a: BibleApp) => {
+    if (!a.canceled && !window.confirm(`${a.name} 신청을 취소로 표시할까요? 신청서는 남고, 명단과 인원에서만 빠집니다.`)) return;
+    const err = await setBibleCanceled(a.id, !a.canceled);
     if (err) toast(err, "error");
   };
 
@@ -98,17 +99,17 @@ export function Bible() {
 
       {round && (
         <div className="seg" role="tablist" style={{ alignSelf: "flex-start" }}>
-          <button type="button" role="tab" aria-selected={tab === "apps"} className={tab === "apps" ? "on" : ""} onClick={() => setTab("apps")}>신청서 관리 ({apps.length})</button>
+          <button type="button" role="tab" aria-selected={tab === "apps"} className={tab === "apps" ? "on" : ""} onClick={() => setTab("apps")}>신청서 관리 ({active.length})</button>
           <button type="button" role="tab" aria-selected={tab === "roster"} className={tab === "roster" ? "on" : ""} onClick={() => setTab("roster")}>신청자 명단 (반별)</button>
         </div>
       )}
-      {round && tab === "roster" && <Roster d={d} apps={apps} title={roundLabel(round)} />}
+      {round && tab === "roster" && <Roster d={d} apps={active} title={roundLabel(round)} />}
       {round && tab === "apps" && (
         <section className="panel col g12">
           <div className="row between wrap g8">
             <h2>신청 {apps.length}건 <span className="muted sb">· 연결 {linked} · 확인 필요 {apps.length - linked}</span></h2>
             <div className="row g8 wrap">
-              <Button variant="secondary" size="s" disabled={linked === apps.length} onClick={() => void auto()}>학생 자동 연결</Button>
+              <Button variant="secondary" size="s" disabled={linked === active.length} onClick={() => void auto()}>학생 자동 연결</Button>
               <Button variant="outline" size="s" disabled={!apps.length} onClick={exportCsv}><Icon name="download" size={14} />신청서 CSV 다운로드</Button>
             </div>
           </div>
@@ -123,6 +124,7 @@ export function Bible() {
               <option value="check">보기: 확인 필요</option>
               <option value="linked">보기: 연결됨</option>
               <option value="dup">보기: 중복 의심</option>
+              <option value="canceled">보기: 취소됨</option>
             </SelectBox>
           </div>
           <div className="tablewrap">
@@ -133,10 +135,10 @@ export function Bible() {
                   const m = a.studentId ? null : matchStudent(d, a, round);
                   const same = sorted.filter((s) => s.name.replace(/\s/g, "") === a.name.replace(/\s/g, ""));
                   return (
-                    <tr key={a.id}>
+                    <tr key={a.id} style={a.canceled ? { opacity: 0.55 } : undefined}>
                       <td className="num t-sm">{fmtStamp(a.createdAt)}</td>
                       <td>
-                        <div className="row g6 wrap"><strong className="sb">{a.name}</strong>{(keys.get(dupKey(a)) ?? 0) > 1 && <Badge tone="warning">중복 의심</Badge>}{a.source === "import" && <Badge>구글폼</Badge>}</div>
+                        <div className="row g6 wrap"><strong className="sb">{a.name}</strong>{a.canceled ? <Badge>취소됨</Badge> : (keys.get(dupKey(a)) ?? 0) > 1 && <Badge tone="warning">중복 의심</Badge>}{a.source === "import" && <Badge>구글폼</Badge>}</div>
                       </td>
                       <td className="num">{a.groupNo ? `${a.groupNo}부 ` : ""}{a.grade ? `${a.grade}학년` : "-"}{a.classNo ? ` ${a.classNo}반` : ""}</td>
                       <td className="num">{a.phone || "-"}</td>
@@ -148,10 +150,10 @@ export function Bible() {
                             {same.map((s) => <option key={s.id} value={s.id}>{stuLabel(d, s)} (이름 같음)</option>)}
                             {sorted.filter((s) => !same.includes(s)).map((s) => <option key={s.id} value={s.id}>{stuLabel(d, s)}</option>)}
                           </SelectBox>
-                          {m && <span className="t-xs muted">{m.student ? `추천: ${stuLabel(d, m.student)} (${m.why})` : m.why}</span>}
+                          {m && !a.canceled && <span className="t-xs muted">{m.student ? `추천: ${stuLabel(d, m.student)} (${m.why})` : m.why}</span>}
                         </div>
                       </td>
-                      <td><Button variant="outline" size="s" className="btn-del" onClick={() => void remove(a)}><Icon name="trash" size={14} />삭제</Button></td>
+                      <td><Button variant="outline" size="s" className={a.canceled ? undefined : "btn-del"} onClick={() => void toggleCancel(a)}>{a.canceled ? "취소 풀기" : "신청 취소"}</Button></td>
                     </tr>
                   );
                 })}

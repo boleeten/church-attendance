@@ -1377,9 +1377,15 @@ export function linkBibleApp(id: string, studentId: string | null) {
 /** 아직 연결되지 않은 신청서를 규칙대로 학생에 연결하고, 연결한 수를 돌려준다 */
 export async function autoLinkBibleApps(roundId: string): Promise<{ linked: number; error: string | null }> {
   const round = (data.bibleRounds ?? []).find((r) => r.id === roundId);
-  const rows = (data.bibleApps ?? []).filter((a) => a.roundId === roundId && !a.studentId)
+  const rows = (data.bibleApps ?? []).filter((a) => a.roundId === roundId && !a.studentId && !a.canceled)
     .map((a) => ({ a, m: matchStudent(data, a, round) })).filter((x) => x.m.student).map(({ a, m }) => ({ ...a, studentId: m.student!.id }));
   return { linked: rows.length, error: await saveBibleApps(rows, "자동 연결") };
+}
+
+/** 신청서를 지우지 않고 '취소됨'으로 표시하거나 되돌린다 */
+export function setBibleCanceled(id: string, canceled: boolean) {
+  const a = (data.bibleApps ?? []).find((x) => x.id === id);
+  return a ? saveBibleApps([{ ...a, canceled }], canceled ? "신청 취소" : "취소 풀기") : Promise.resolve("신청서를 찾지 못했습니다.");
 }
 
 export async function deleteBibleApps(ids: string[]): Promise<string | null> {

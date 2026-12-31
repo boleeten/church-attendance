@@ -79,6 +79,6 @@ function formTime(v = ""): string {
 
 /** 이 학생이 신청한 성경통독 회차 이름들 (최근 회차 먼저) */
 export function bibleTitlesOf(d: Data, studentId: string): string[] {
-  const ids = new Set((d.bibleApps ?? []).filter((a) => a.studentId === studentId).map((a) => a.roundId));
+  const ids = new Set((d.bibleApps ?? []).filter((a) => a.studentId === studentId && !a.canceled).map((a) => a.roundId));
   return (d.bibleRounds ?? []).filter((r) => ids.has(r.id)).sort((a, b) => b.year - a.year || b.createdAt.localeCompare(a.createdAt)).map((r) => r.title);
 }

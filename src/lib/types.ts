@@ -300,5 +300,7 @@ export interface BibleApp {
   studentId?: string | null;
   /** form: 신청 페이지, import: 예전 구글폼 CSV */
   source: "form" | "import";
+  /** 취소된 신청서: 지우지 않고 남기되 명단·인원에서는 뺀다 */
+  canceled?: boolean;
   createdAt: string;
 }
