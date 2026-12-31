@@ -39,7 +39,7 @@ function load(): Data {
         d.settings.year = Math.max(d.settings.year, defaultSettings().year);
         // 성경통독 기능 이전에 만든 데모 데이터: 신청을 받는 회차 하나를 넣어 둔다
         if (!d.bibleRounds) d.bibleRounds = [{ id: "br_demo", title: "2027년 6기 주빛", year: d.settings.year, no: 1, open: true, createdAt: new Date().toISOString() }];
-        d.bibleRounds.forEach((r) => { if (r.id === "br_demo" && /성경통독$/.test(r.title)) r.title = "2027년 6기 주빛"; if (r.id === "br_demo" && r.intro === undefined) r.intro = "샬롬~~~\n하루 한 장 성경 읽기 '주님을 따르는 말씀의 빛' 여정을 시작하고자 합니다.\n\n아래 내용을 잘 읽어 보시고, 함께할 친구들과 부모님들께서는 신청 기한 안에 꼭 신청해 주세요.\n\n기간 : (예시) 8. 31(월) ~ 12. 12(토) / 총 85일\n내용 : 하루 한 장 말씀 읽기\n본문 : (예시) 사사기, 룻기, 잠언, 고린도전후서\n문의 : 담당 선생님"; });
+        d.bibleRounds.forEach((r) => { if (r.id === "br_demo" && /성경통독$/.test(r.title)) r.title = "2027년 6기 주빛"; if (r.id === "br_demo" && (r.intro === undefined || r.intro.includes("(예시)"))) r.intro = "샬롬~~~\n주님의 교회 초등부 하루한장 성경읽기\n'주님을 따르는 말씀의 빛'\n2026년도 하반기 여정을 시작하고자 합니다.\n\n아래의 내용을 잘 읽어보시고\n함께 할 초등부 친구들과 부모님들께서는\n신청기한 내에 꼭 신청해주세요.\n\n기      간 : 2026. 8. 31(월) ~ 12. 12(토)\n              / 총 85일\n내      용 : 하루 한장 말씀읽기\n본      문 : 사사기, 룻기, 잠언, 고린도전후서\n              / 총 85장\n신청기한 : 8. 31(월) ~ 12. 12(토)\n신청방법 : 구글폼으로 신청\n문      의 : 목청김쌤(010-0000-0000)"; });
         d.bibleApps ??= [];
         return pruneNotifications(d);
       }

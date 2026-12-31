@@ -1,7 +1,7 @@
 // 성경통독 공개 신청 페이지 (로그인 없음): /apply/bible
 // 신청서를 넣기만 한다. 학생 명단이나 다른 사람의 신청서는 이 페이지에서 볼 수 없다.
 import { useEffect, useState } from "react";
-import { DEPT_TITLE, GRADES, GROUPS } from "../config/dept";
+import { GRADES, GROUPS } from "../config/dept";
 import { BIBLE_HOPE_MAX, BIBLE_WORSHIP } from "../lib/bible";
 import { formatPhone } from "../lib/phone";
 import { bibleOpenRound, submitBible } from "../lib/store";
@@ -27,7 +27,7 @@ export function BibleApply() {
   const [done, setDone] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = "성경통독 신청";
+    document.title = "초등부 하루한장 성경통독 신청서";
     void bibleOpenRound().then(setRound);
   }, []);
 
@@ -47,8 +47,8 @@ export function BibleApply() {
     <div className="col center g12" style={{ marginBottom: 8 }}>
       <img src="/logo.png" alt="" width={72} height={72} style={{ borderRadius: "50%" }} />
       <div className="col center g4">
-        <span className="t-sm muted">{DEPT_TITLE}</span>
-        <h1 className="t-2xl sb c-primary" style={{ textAlign: "center" }}>{round && round !== "error" ? round.title : "성경통독"} 신청</h1>
+        {round && round !== "error" && <span className="t-sm muted">{round.title}</span>}
+        <h1 className="t-2xl sb c-primary" style={{ textAlign: "center", wordBreak: "keep-all" }}>주님의 교회 초등부 하루한장 성경통독 신청서</h1>
       </div>
     </div>
   );
