@@ -6,6 +6,7 @@ import { syncAppBadge } from "./lib/push";
 import { useData, useMe } from "./lib/store";
 import type { Role } from "./lib/types";
 import { AttendanceCheck } from "./mobile/Attendance";
+import { BibleApply } from "./mobile/BibleApply";
 import { EntrySelect, ForcedPassword, Login } from "./mobile/Auth";
 import { History } from "./mobile/History";
 import { TeacherCalendar } from "./mobile/Calendar";
@@ -60,6 +61,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Root />} />
         <Route path="/select" element={u && !u.mustChangePassword ? <EntrySelect /> : <Navigate to="/login" replace />} />
+        <Route path="/apply/bible" element={<BibleApply />} />
         <Route path="/login" element={u && !u.mustChangePassword ? <Navigate to={afterLoginPath(u)} replace /> : <Login />} />
         <Route path="/password" element={u ? <ForcedPassword /> : <Navigate to="/login" replace />} />
         <Route path="/t" element={T(<TeacherHome />)} />

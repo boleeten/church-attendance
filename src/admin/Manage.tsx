@@ -1,4 +1,5 @@
 import { formatPhone } from "../lib/phone";
+import { bibleTitlesOf } from "../lib/bible";
 import { classShort as deptClassShort, GRADES, GROUPS, GROUPS_TEXT, gradeName, gradeShortName, parseClassText, parseGrade } from "../config/dept";
 import { lastPastorReply, threadText } from "../lib/notes";
 import { saveCareLogs, useCareLogIds } from "../lib/careLog";
@@ -402,6 +403,7 @@ export function StudentDetailModal({ student, onClose }: { student: Student; onC
             {student.gender && <Badge>{student.gender}</Badge>}
             <Badge tone="info">{c ? classLabel(c) : "미배정"}</Badge>
             <Badge tone={statusTone(student.status)}>{student.status}</Badge>
+            {bibleTitlesOf(d, student.id).map((t) => <Badge key={t} tone="fresh">{t} 신청</Badge>)}
             {streak.count >= 2 && <Badge tone="error">{streak.count}주 연속 결석</Badge>}
           </div>
         </div>

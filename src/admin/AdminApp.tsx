@@ -16,6 +16,7 @@ import { InstallGuide } from "../ui/InstallGuide";
 import { Notes, StudentAttendance, TeacherAttendance } from "./Records";
 import { Messages } from "./Messages";
 import { Calendar } from "./Calendar";
+import { Bible } from "./Bible";
 import { Accounts, NotifySettings, Sheets, YearSettings } from "./Settings";
 
 const DateCtx = createContext<{ date: string; setDate: (d: string) => void }>({ date: currentSunday(), setDate: () => {} });
@@ -34,6 +35,7 @@ const MENU = [
   ["teacher-attendance", "user", "교사 출결현황"],
   ["messages", "mail", "교사별 메세지 전달"],
   ["calendar", "calendarPlain", "캘린더"],
+  ["bible", "note", "성경통독 신청"],
   ["accounts", "shield", "관리자 계정 관리"],
 ] as const;
 
@@ -312,6 +314,7 @@ export default function AdminApp() {
           <Route path="teacher-attendance" element={<TeacherAttendance />} />
           <Route path="messages" element={<Messages />} />
           <Route path="calendar" element={<Calendar />} />
+          <Route path="bible" element={<Bible />} />
           <Route path="accounts" element={<Accounts />} />
           <Route path="*" element={<Dashboard />} />
         </Routes>

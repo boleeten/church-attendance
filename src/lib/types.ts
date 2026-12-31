@@ -231,6 +231,10 @@ export interface Data {
   eventReplies?: EventReply[];
   /** 일정 댓글 */
   eventComments?: EventComment[];
+  /** 성경통독 모집 회차 */
+  bibleRounds?: BibleRound[];
+  /** 성경통독 신청서 */
+  bibleApps?: BibleApp[];
   settings: Settings;
 }
 
@@ -268,3 +272,29 @@ export const CARE_FIELDS = [
   ["direction", "양육 방향·인계"],
 ] as const;
 export type CareField = (typeof CARE_FIELDS)[number][0];
+
+/** 성경통독 모집 회차 (예: 2027 성경통독). open이면 공개 신청 페이지에서 신청을 받는다 */
+export interface BibleRound {
+  id: string;
+  title: string;
+  /** 이 회차의 학년도: 신청서의 학년을 지금 학년으로 바꿀 때 쓴다 */
+  year: number;
+  open: boolean;
+  createdAt: string;
+}
+
+/** 성경통독 신청서 한 건 */
+export interface BibleApp {
+  id: string;
+  roundId: string;
+  name: string;
+  grade: number | null;
+  classNo: number | null;
+  phone: string;
+  hope: string;
+  /** 연결된 출석부 학생 (없으면 '확인 필요') */
+  studentId?: string | null;
+  /** form: 신청 페이지, import: 예전 구글폼 CSV */
+  source: "form" | "import";
+  createdAt: string;
+}

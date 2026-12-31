@@ -2,11 +2,12 @@ import { useSyncExternalStore } from "react";
 import { addDays, diffDays, newSeriesId, repeatDates, repeatLabel, seriesFrom, type Repeat } from "./calendar";
 import { classLong, classShort as deptClassShort, gradeName, gradesText, GRADES, GROUPS, LAST_GRADE, LOWER_GRADES } from "../config/dept";
 import { buildSeed, defaultSettings, TEMP_PASSWORD } from "./seed";
-import { flushWrites, remote, remoteEnabled, toast, type LiveChange } from "./remote";
+import { flushWrites, openBibleRound, remote, remoteEnabled, submitBibleApp, toast, type LiveChange } from "./remote";
+import { BIBLE_HOPE_MAX, dupKey, matchStudent } from "./bible";
 import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
 import { formatPhone } from "./phone";
-import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type ClassRoom, type CalendarEvent, type Data, type EventComment, type EventReply, type ReplyAnswer, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type User } from "./types";
+import { attendsClass, type MessageLink, type TeacherMessage, type AppNotification, type AssignKind, type BibleApp, type BibleRound, type ClassRoom, type CalendarEvent, type Data, type EventComment, type EventReply, type ReplyAnswer, type Mark, type Note, type NoteComment, type Role, type Student, type StudentStatus, type User } from "./types";
 
 const DATA_KEY = "ca-demo-v14";
 const SESSION_KEY = "ca-session";
@@ -36,6 +37,9 @@ function load(): Data {
       const d = JSON.parse(raw) as Data;
       if (d.version === 1) {
         d.settings.year = Math.max(d.settings.year, defaultSettings().year);
+        // 성경통독 기능 이전에 만든 데모 데이터: 신청을 받는 회차 하나를 넣어 둔다
+        if (!d.bibleRounds) d.bibleRounds = [{ id: "br_demo", title: `${d.settings.year} 성경통독`, year: d.settings.year, open: true, createdAt: new Date().toISOString() }];
+        d.bibleApps ??= [];
         return pruneNotifications(d);
       }
     }
@@ -1276,7 +1280,9 @@ export async function refreshEvents() {
 // ── 참석 확인·일정 댓글 ──
 export const EVENT_COMMENT_MAX = 500;
 const extraError = (what: string, err: string) =>
-  /calendar_(replies|comments)/.test(err) && /exist|schema cache|find the table/i.test(err)
+  /bible_(rounds|applications)/.test(err) && /exist|schema cache|find the table/i.test(err)
+    ? "DB에 성경통독 표가 아직 없습니다. Supabase SQL Editor에서 안내된 SQL을 먼저 실행해 주세요."
+    : /calendar_(replies|comments)/.test(err) && /exist|schema cache|find the table/i.test(err)
     ? "DB에 참석 확인·댓글 표가 아직 없습니다. Supabase SQL Editor에서 안내된 SQL을 먼저 실행해 주세요."
     : `${what}을 저장하지 못했습니다. (${err})`;
 
@@ -1312,6 +1318,122 @@ export async function addEventComment(eventId: string, body: string): Promise<st
   emit();
   const err = await remote.upsertMany("calendar_comments", [row]);
   if (err) { data.eventComments = before; emit(); return extraError("댓글", err); }
+  return null;
+}
+
+// ───────── 성경통독 신청 ─────────
+
+/** 회차를 만들거나 고친다 (관리자). 신청 받기를 켜면 다른 회차는 닫는다 */
+export async function saveBibleRound(r: Omit<BibleRound, "id" | "createdAt"> & { id?: string }): Promise<string | null> {
+  const title = r.title.trim();
+  if (!title) return "회차 이름을 입력해 주세요.";
+  const before = data.bibleRounds ?? [];
+  const old = before.find((x) => x.id === r.id);
+  const row: BibleRound = { id: r.id ?? `br_${Date.now().toString(36)}${uid()}`, title, year: r.year, open: r.open, createdAt: old?.createdAt ?? now() };
+  const closed = row.open ? before.filter((x) => x.id !== row.id && x.open).map((x) => ({ ...x, open: false })) : [];
+  data.bibleRounds = [row, ...before.filter((x) => x.id !== row.id).map((x) => closed.find((c) => c.id === x.id) ?? x)].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  emit();
+  const err = await remote.upsertMany("bible_rounds", [row, ...closed]);
+  if (err) { data.bibleRounds = before; emit(); return extraError("성경통독 회차", err); }
+  return null;
+}
+
+export async function deleteBibleRound(id: string): Promise<string | null> {
+  const before = { r: data.bibleRounds ?? [], a: data.bibleApps ?? [] };
+  data.bibleRounds = before.r.filter((x) => x.id !== id);
+  data.bibleApps = before.a.filter((x) => x.roundId !== id);
+  emit();
+  const r = await remote.removeIn("bible_rounds", [id]);
+  if (typeof r === "string" || r === 0) {
+    data.bibleRounds = before.r; data.bibleApps = before.a; emit();
+    return typeof r === "string" ? `회차를 지우지 못했습니다. (${r})` : "삭제 권한이 없거나 이미 삭제되었습니다.";
+  }
+  return null;
+}
+
+async function saveBibleApps(rows: BibleApp[], label: string): Promise<string | null> {
+  if (!rows.length) return null;
+  const before = data.bibleApps ?? [];
+  const ids = new Set(rows.map((r) => r.id));
+  data.bibleApps = [...before.filter((x) => !ids.has(x.id)), ...rows].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  emit();
+  const err = await remote.upsertMany("bible_applications", rows);
+  if (err) { data.bibleApps = before; emit(); return extraError(label, err); }
+  return null;
+}
+
+/** 신청서를 학생에 연결하거나(studentId) 연결을 푼다(null) */
+export function linkBibleApp(id: string, studentId: string | null) {
+  const a = (data.bibleApps ?? []).find((x) => x.id === id);
+  return a ? saveBibleApps([{ ...a, studentId }], "신청서 연결") : Promise.resolve("신청서를 찾지 못했습니다.");
+}
+
+/** 아직 연결되지 않은 신청서를 규칙대로 학생에 연결하고, 연결한 수를 돌려준다 */
+export async function autoLinkBibleApps(roundId: string): Promise<{ linked: number; error: string | null }> {
+  const round = (data.bibleRounds ?? []).find((r) => r.id === roundId);
+  const rows = (data.bibleApps ?? []).filter((a) => a.roundId === roundId && !a.studentId)
+    .map((a) => ({ a, m: matchStudent(data, a, round) })).filter((x) => x.m.student).map(({ a, m }) => ({ ...a, studentId: m.student!.id }));
+  return { linked: rows.length, error: await saveBibleApps(rows, "자동 연결") };
+}
+
+export async function deleteBibleApps(ids: string[]): Promise<string | null> {
+  const before = data.bibleApps ?? [];
+  data.bibleApps = before.filter((x) => !ids.includes(x.id));
+  emit();
+  const r = await remote.removeIn("bible_applications", ids);
+  if (typeof r === "string" || r === 0) {
+    data.bibleApps = before; emit();
+    return typeof r === "string" ? `신청서를 지우지 못했습니다. (${r})` : "삭제 권한이 없거나 이미 삭제되었습니다.";
+  }
+  return null;
+}
+
+/**
+ * 예전 구글폼 응답을 넣는다. 같은 회차에 같은 아이(이름+연락처 또는 연결된 학생)가 이미 있으면
+ * 새 줄을 만들지 않고 '기대하는 점'만 최신 것으로 바꾼다. 넣은 뒤 규칙대로 학생에 연결한다.
+ */
+export async function importBibleApps(roundId: string, rows: BibleApp[]): Promise<{ added: number; merged: number; linked: number; error: string | null }> {
+  const round = (data.bibleRounds ?? []).find((r) => r.id === roundId);
+  const pool = new Map((data.bibleApps ?? []).filter((a) => a.roundId === roundId).map((a) => [dupKey(a), a]));
+  const out = new Map<string, BibleApp>();
+  let added = 0, merged = 0;
+  for (const r0 of rows) {
+    const m = matchStudent(data, r0, round);
+    const r = { ...r0, studentId: m.student?.id ?? null };
+    const k = dupKey(r);
+    const prev = out.get(k) ?? pool.get(k);
+    if (prev) {
+      merged++;
+      out.set(k, { ...prev, hope: r.hope || prev.hope, phone: prev.phone || r.phone, studentId: prev.studentId ?? r.studentId });
+    } else { added++; out.set(k, r); }
+  }
+  const list = [...out.values()];
+  const error = await saveBibleApps(list, "구글폼 응답 가져오기");
+  return { added, merged, linked: list.filter((a) => a.studentId).length, error };
+}
+
+/** 공개 신청 페이지: 지금 신청을 받는 회차 (데모는 이 브라우저의 데모 데이터에서) */
+export async function bibleOpenRound(): Promise<BibleRound | null | "error"> {
+  if (remoteEnabled) return openBibleRound();
+  return (data.bibleRounds ?? []).find((r) => r.open) ?? null;
+}
+
+/** 공개 신청 페이지에서 신청서를 넣는다 */
+export async function submitBible(roundId: string, f: { name: string; grade: number | null; classNo: number | null; phone: string; hope: string }): Promise<string | null> {
+  const name = f.name.trim();
+  if (!name) return "아이 이름을 입력해 주세요.";
+  if (name.length > 30) return "이름이 너무 깁니다.";
+  if (!f.grade) return "학년을 골라 주세요.";
+  const phone = formatPhone(f.phone);
+  if (phone.replace(/\D/g, "").length < 10) return "보호자 연락처를 정확히 입력해 주세요.";
+  const hope = f.hope.trim().slice(0, BIBLE_HOPE_MAX);
+  const row = { id: crypto.randomUUID(), roundId, name, grade: f.grade, classNo: f.classNo, phone, hope, source: "form" as const };
+  if (remoteEnabled) {
+    const err = await submitBibleApp(row);
+    return err ? `신청하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (${err})` : null;
+  }
+  data.bibleApps = [...(data.bibleApps ?? []), { ...row, studentId: null, createdAt: now() }];
+  emit();
   return null;
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { bibleTitlesOf } from "../lib/bible";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { addWeeks, currentSunday, todayISO, fmtBirth, fmtDateTimeKo, fmtDot, fmtKo, fmtMD, fmtStamp, sundaysOfMonth, ym } from "../lib/date";
 import { enablePush, pushPermission, sendTestNotification } from "../lib/push";
@@ -409,6 +410,7 @@ export function StudentDetail() {
           <div className="row g6">
             <Badge tone="info">{classLabel(cls)}</Badge>
             <Badge tone={s.status === "등록" ? "success" : s.status === "새친구" ? "fresh" : s.status === "장결자" ? "warning" : "neutral"}>{s.status}</Badge>
+            {bibleTitlesOf(d, s.id).map((t) => <Badge key={t} tone="fresh">{t} 신청</Badge>)}
           </div>
           <div className="row g8">
             <Button variant="outline" size="s" onClick={() => file.current?.click()}><Icon name="camera" size={14} />{s.photo ? "사진 변경" : "사진 등록"}</Button>

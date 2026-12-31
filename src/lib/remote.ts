@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { makeThumb } from "./image";
 import { thumbPath } from "./thumb";
 import { defaultSettings } from "./seed";
-import type { CalendarEvent, CareLog, Data, EventComment, EventReply, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
+import type { BibleApp, BibleRound, CalendarEvent, CareLog, Data, EventComment, EventReply, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -81,7 +81,7 @@ const fetchEvents = async () =>
 
 async function loadAll(): Promise<Data> {
   // 표 15개를 한 번에 동시에 요청한다 (예전에는 메세지 표 3개를 나머지가 끝난 뒤에 따로 받았다)
-  const [profiles, classes, assignments, students, sMarks, tMarks, sessions, notes, notifications, notifLogs, audits, settings, messages, receipts, comments, events, eventReplies, eventComments] = await Promise.all([
+  const [profiles, classes, assignments, students, sMarks, tMarks, sessions, notes, notifications, notifLogs, audits, settings, messages, receipts, comments, events, eventReplies, eventComments, bibleRounds, bibleApps] = await Promise.all([
     // 사진(photo)은 빼고 받는다. 전화번호 칸이 아직 없는 DB(SQL 실행 전)도 그대로 열린다
     fetchAll<User>("profiles", { columns: PROFILE_COLUMNS + ",phone" }).catch(() => fetchAll<User>("profiles", { columns: PROFILE_COLUMNS })),
     fetchAll<Data["classes"][number]>("classes"),
@@ -107,6 +107,9 @@ async function loadAll(): Promise<Data> {
     // 참석 답변·일정 댓글 표가 아직 없으면(SQL 실행 전) 빈 목록
     fetchAll<EventReply>("calendar_replies").catch(() => [] as EventReply[]),
     fetchAll<EventComment>("calendar_comments").catch(() => [] as EventComment[]),
+    // 성경통독 표가 아직 없으면(SQL 실행 전) 빈 목록
+    fetchAll<BibleRound>("bible_rounds").catch(() => [] as BibleRound[]),
+    fetchAll<BibleApp>("bible_applications").catch(() => [] as BibleApp[]),
   ]);
   const desc = <T,>(list: T[], k: keyof T) => list.sort((a, b) => String(b[k]).localeCompare(String(a[k])));
   return {
@@ -128,6 +131,8 @@ async function loadAll(): Promise<Data> {
     events,
     eventReplies,
     eventComments: eventComments.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    bibleRounds: desc(bibleRounds, "createdAt"),
+    bibleApps: bibleApps.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     // 저장된 학년도가 지난해여도 새해 첫 주일부터는 그해 학년도로 본다 (1월 첫 주일이 출석부에 나오도록)
     settings: ((x) => ({ ...x, year: Math.max(x.year, defaultSettings().year) }))({ ...defaultSettings(), ...(settings[0]?.data ?? {}) }),
   };
@@ -149,6 +154,21 @@ export const flushWrites = () => writes;
 type MarkRow = { date: string; student_id?: string; teacher_id?: string; target?: string; mark?: Mark; completed?: boolean; saved_at?: string; saved_by?: string };
 export type LiveChange = { table: "student_marks" | "teacher_marks" | "sessions"; deleted: boolean; row: MarkRow };
 const LIVE_TABLES = ["student_marks", "teacher_marks", "sessions"] as const;
+
+/** 공개 신청 페이지(로그인 없음): 지금 신청을 받는 회차 */
+export async function openBibleRound(): Promise<BibleRound | null | "error"> {
+  if (!sb) return null;
+  const { data, error } = await sb.from("bible_rounds").select("id,title,year,open,created_at").eq("open", true).order("created_at", { ascending: false }).limit(1);
+  if (error) return "error";
+  return data?.[0] ? (mapKeys(data[0], camel) as unknown as BibleRound) : null;
+}
+
+/** 공개 신청 페이지: 신청서를 넣기만 한다 (다른 신청서나 학생 명단은 읽지 못한다) */
+export async function submitBibleApp(row: Omit<BibleApp, "createdAt" | "studentId">): Promise<string | null> {
+  if (!sb) return null;
+  const { error } = await sb.from("bible_applications").insert(mapKeys(row as Record<string, unknown>, snake));
+  return error ? error.message : null;
+}
 
 export const remote = {
   upsert(table: string, row: object) {
