@@ -1,6 +1,7 @@
 // 관리자: 성경통독 신청 관리 (회차·신청서·출석부 학생 연결·신청서 CSV 받기)
 import { useState } from "react";
 import { BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, roundLabel } from "../lib/bible";
+import { GROUPS } from "../config/dept";
 import { fmtStamp } from "../lib/date";
 import { toast } from "../lib/remote";
 import { download, toCSV } from "../lib/stats";
@@ -215,7 +216,15 @@ function RoundEditor({ round, year, onClose }: { round: BibleRound | null; year:
 }
 
 /** 신청자 명단: 연결된 학생을 지금 반별로, 연결 안 된 신청서는 따로 */
-function Roster({ d, apps, title }: { d: Data; apps: BibleApp[]; title: string }) {
+function Roster({ d, apps: all, title }: { d: Data; apps: BibleApp[]; title: string }) {
+  const [grp, setGrp] = useState("");
+  const inGroup = (a: BibleApp) => {
+    if (!grp) return true;
+    const s = a.studentId ? d.students.find((x) => x.id === a.studentId) : undefined;
+    const c = s ? d.classes.find((x) => x.id === s.classId) : undefined;
+    return String(c ? c.group : a.groupNo ?? "") === grp;
+  };
+  const apps = all.filter(inGroup);
   const seen = new Set<string>();
   const linked: { s: Student; a: BibleApp }[] = [];
   apps.forEach((a) => {
@@ -228,7 +237,7 @@ function Roster({ d, apps, title }: { d: Data; apps: BibleApp[]; title: string }
     .filter((x) => x.list.length);
   const noClass = linked.filter((x) => !d.classes.some((c) => c.id === x.s.classId));
   const groups = [...new Set(byClass.map((x) => x.c.group))];
-  const exportCsv = () => download(`${title}_신청자명단.csv`, toCSV([
+  const exportCsv = () => download(`${title}_${grp ? `${grp}부_` : ""}신청자명단.csv`, toCSV([
     ["부", "학년", "반", "이름", "보호자 연락처", "기대하는 점"],
     ...byClass.flatMap(({ c, list }) => list.map(({ s, a }) => [`${c.group}부`, c.grade, c.no, s.name, s.guardianPhone || a.phone, a.hope])),
     ...noClass.map(({ s, a }) => ["", "", "미배정", s.name, s.guardianPhone || a.phone, a.hope]),
@@ -237,25 +246,25 @@ function Roster({ d, apps, title }: { d: Data; apps: BibleApp[]; title: string }
   return (
     <section className="panel col g16">
       <div className="row between wrap g8">
+        <div className="row g12 wrap" style={{ alignItems: "center" }}>
+        <SelectBox label="예배" value={grp} onChange={setGrp}>
+          <option value="">예배: 전체</option>
+          {GROUPS.map((g) => <option key={g} value={String(g)}>{g}부</option>)}
+        </SelectBox>
         <h2>신청자 {linked.length + unlinked.length}명 <span className="muted sb">· {groups.map((g) => `${g}부 ${byClass.filter((x) => x.c.group === g).reduce((n, x) => n + x.list.length, 0)}명`).join(" · ")}{unlinked.length ? ` · 확인 필요 ${unlinked.length}명` : ""}</span></h2>
+        </div>
         <Button variant="outline" size="s" disabled={!linked.length && !unlinked.length} onClick={exportCsv}><Icon name="download" size={14} />명단 CSV 다운로드</Button>
       </div>
-      {!linked.length && !unlinked.length && <p className="empty">아직 신청자가 없습니다.</p>}
+      {!linked.length && !unlinked.length && <p className="empty">{grp ? `${grp}부 신청자가 없습니다.` : "아직 신청자가 없습니다."}</p>}
       {(linked.length > 0 || unlinked.length > 0) && (
         <div className="tablewrap">
           <table className="tbl roster-tbl">
             <thead><tr><th style={{ width: 56 }}>번호</th><th>이름</th><th>보호자 연락처</th><th>기대하는 점</th><th>신청일</th></tr></thead>
             <tbody>
-              {groups.map((g) => {
-                const cls = byClass.filter((x) => x.c.group === g);
-                return [
-                  <tr key={`g${g}`} className="roster-group"><td colSpan={5}>{g}부 <span className="muted">· {cls.reduce((n, x) => n + x.list.length, 0)}명</span></td></tr>,
-                  ...cls.flatMap(({ c, list }) => [
-                    <tr key={`c${c.id}`} className="roster-class"><td colSpan={5}>{c.grade}학년 {c.no}반 <span className="muted">· {list.length}명</span></td></tr>,
-                    ...list.map(({ s, a }, k) => <RosterRow key={s.id} no={k + 1} name={s.name} phone={s.guardianPhone || a.phone} a={a} />),
-                  ]),
-                ];
-              })}
+              {byClass.flatMap(({ c, list }) => [
+                <tr key={`c${c.id}`} className="roster-group"><td colSpan={5}>{classLabel(c)} <span className="muted">· {list.length}명</span></td></tr>,
+                ...list.map(({ s, a }, k) => <RosterRow key={s.id} no={k + 1} name={s.name} phone={s.guardianPhone || a.phone} a={a} />),
+              ])}
               {noClass.length > 0 && [
                 <tr key="none" className="roster-group"><td colSpan={5}>반 미배정 <span className="muted">· {noClass.length}명</span></td></tr>,
                 ...noClass.map(({ s, a }, k) => <RosterRow key={s.id} no={k + 1} name={s.name} phone={s.guardianPhone || a.phone} a={a} />),
