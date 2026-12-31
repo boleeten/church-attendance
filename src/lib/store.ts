@@ -38,7 +38,8 @@ function load(): Data {
       if (d.version === 1) {
         d.settings.year = Math.max(d.settings.year, defaultSettings().year);
         // 성경통독 기능 이전에 만든 데모 데이터: 신청을 받는 회차 하나를 넣어 둔다
-        if (!d.bibleRounds) d.bibleRounds = [{ id: "br_demo", title: `${d.settings.year} 성경통독`, year: d.settings.year, open: true, createdAt: new Date().toISOString() }];
+        if (!d.bibleRounds) d.bibleRounds = [{ id: "br_demo", title: "2027년 6기 주빛", year: d.settings.year, open: true, createdAt: new Date().toISOString() }];
+        d.bibleRounds.forEach((r) => { if (r.id === "br_demo" && /성경통독$/.test(r.title)) r.title = "2027년 6기 주빛"; });
         d.bibleApps ??= [];
         return pruneNotifications(d);
       }
@@ -1419,15 +1420,16 @@ export async function bibleOpenRound(): Promise<BibleRound | null | "error"> {
 }
 
 /** 공개 신청 페이지에서 신청서를 넣는다 */
-export async function submitBible(roundId: string, f: { name: string; grade: number | null; classNo: number | null; phone: string; hope: string }): Promise<string | null> {
+export async function submitBible(roundId: string, f: { name: string; groupNo: number | null; grade: number | null; classNo: number | null; phone: string; hope: string }): Promise<string | null> {
   const name = f.name.trim();
   if (!name) return "아이 이름을 입력해 주세요.";
   if (name.length > 30) return "이름이 너무 깁니다.";
+  if (!f.groupNo) return "1부·2부 중 예배 드리는 곳을 골라 주세요.";
   if (!f.grade) return "학년을 골라 주세요.";
   const phone = formatPhone(f.phone);
   if (phone.replace(/\D/g, "").length < 10) return "보호자 연락처를 정확히 입력해 주세요.";
   const hope = f.hope.trim().slice(0, BIBLE_HOPE_MAX);
-  const row = { id: crypto.randomUUID(), roundId, name, grade: f.grade, classNo: f.classNo, phone, hope, source: "form" as const };
+  const row = { id: crypto.randomUUID(), roundId, name, groupNo: f.groupNo, grade: f.grade, classNo: f.classNo, phone, hope, source: "form" as const };
   if (remoteEnabled) {
     const err = await submitBibleApp(row);
     return err ? `신청하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (${err})` : null;

@@ -28,6 +28,7 @@ create table if not exists public.bible_applications (
   id text primary key,
   round_id text not null references public.bible_rounds (id) on delete cascade,
   name text not null check (char_length(name) between 1 and 30),
+  group_no int check (group_no between 1 and 2),
   grade int check (grade between 1 and 6),
   class_no int check (class_no between 0 and 20),
   phone text not null default '' check (char_length(phone) <= 30),
@@ -36,6 +37,8 @@ create table if not exists public.bible_applications (
   source text not null default 'form' check (source in ('form', 'import')),
   created_at timestamptz not null default now()
 );
+-- 이 파일을 예전에 실행했어도 예배(1부·2부) 칸을 더한다
+alter table public.bible_applications add column if not exists group_no int check (group_no between 1 and 2);
 create index if not exists bible_applications_round on public.bible_applications (round_id);
 create index if not exists bible_applications_student on public.bible_applications (student_id);
 alter table public.bible_applications enable row level security;

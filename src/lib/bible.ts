@@ -24,6 +24,11 @@ export function matchStudent(d: Data, a: BibleApp, round?: BibleRound): Match {
     if (byPhone.length === 1) return { student: byPhone[0], why: "이름·연락처" };
     if (byPhone.length > 1) list = byPhone;
   }
+  if (a.groupNo) {
+    const byGroup = list.filter((s) => d.classes.find((c) => c.id === s.classId)?.group === a.groupNo);
+    if (byGroup.length === 1) return { student: byGroup[0], why: "이름·부" };
+    if (byGroup.length > 1) list = byGroup;
+  }
   if (a.grade && round) {
     const now = a.grade + (d.settings.year - round.year);
     const byGrade = list.filter((s) => d.classes.find((c) => c.id === s.classId)?.grade === now);
@@ -39,13 +44,14 @@ export const dupKey = (a: BibleApp) => `${a.roundId}|${a.studentId || `${norm(a.
 export function parseFormRows(rows: string[][], roundId: string): BibleApp[] {
   const head = rows[0]?.map((h) => h.trim()) ?? [];
   const col = (...names: string[]) => head.findIndex((h) => names.some((n) => h.includes(n)));
-  const iTime = col("타임스탬프", "신청일"), iGrade = col("학년"), iClass = col("반"), iName = col("이름"), iPhone = col("연락처"), iHope = col("기대");
+  const iTime = col("타임스탬프", "신청일"), iGrade = col("학년"), iClass = col("반"), iName = col("이름"), iGroup = col("그룹", "예배", "부서"), iPhone = col("연락처"), iHope = col("기대");
   if (iName < 0) return [];
   const num = (v?: string) => { const n = parseInt(digits(v ?? ""), 10); return Number.isFinite(n) ? n : null; };
   return rows.slice(1).filter((r) => r[iName]?.trim()).map((r, i) => ({
     id: `ba_${Date.now().toString(36)}${i}${Math.random().toString(36).slice(2, 6)}`,
     roundId,
     name: r[iName].trim().slice(0, 30),
+    groupNo: iGroup >= 0 ? num(r[iGroup]) : null,
     grade: iGrade >= 0 ? num(r[iGrade]) : null,
     classNo: iClass >= 0 ? num(r[iClass]) : null,
     phone: iPhone >= 0 ? (r[iPhone] ?? "").trim().slice(0, 30) : "",

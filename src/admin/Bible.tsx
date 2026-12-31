@@ -62,11 +62,11 @@ export function Bible() {
   const exportCsv = () => {
     if (!round) return;
     download(`${round.title}_신청.csv`, toCSV([
-      ["신청일", "이름", "신청 학년", "신청 반", "보호자 연락처", "기대하는 점", "출석부 학생", "지금 반", "들어온 곳"],
+      ["신청일", "이름", "신청 부", "신청 학년", "신청 반", "보호자 연락처", "기대하는 점", "출석부 학생", "지금 반", "들어온 곳"],
       ...apps.map((a) => {
         const s = d.students.find((x) => x.id === a.studentId);
         const c = s && d.classes.find((x) => x.id === s.classId);
-        return [fmtStamp(a.createdAt), a.name, a.grade ?? "", a.classNo ?? "", a.phone, a.hope, s?.name ?? "확인 필요", c ? classLabel(c) : "", a.source === "import" ? "구글폼" : "신청 페이지"];
+        return [fmtStamp(a.createdAt), a.name, a.groupNo ? `${a.groupNo}부` : "", a.grade ?? "", a.classNo ?? "", a.phone, a.hope, s?.name ?? "확인 필요", c ? classLabel(c) : "", a.source === "import" ? "구글폼" : "신청 페이지"];
       }),
     ]));
   };
@@ -130,7 +130,7 @@ export function Bible() {
           </div>
           <div className="tablewrap">
             <table className="tbl">
-              <thead><tr><th>신청일</th><th>이름</th><th>신청 학년·반</th><th>보호자 연락처</th><th>기대하는 점</th><th>출석부 학생</th><th>관리</th></tr></thead>
+              <thead><tr><th>신청일</th><th>이름</th><th>신청 부·학년·반</th><th>보호자 연락처</th><th>기대하는 점</th><th>출석부 학생</th><th>관리</th></tr></thead>
               <tbody>
                 {rows.map((a) => {
                   const m = a.studentId ? null : matchStudent(d, a, round);
@@ -141,7 +141,7 @@ export function Bible() {
                       <td>
                         <div className="row g6 wrap"><strong className="sb">{a.name}</strong>{(keys.get(dupKey(a)) ?? 0) > 1 && <Badge tone="warning">중복 의심</Badge>}{a.source === "import" && <Badge>구글폼</Badge>}</div>
                       </td>
-                      <td className="num">{a.grade ? `${a.grade}학년` : "-"}{a.classNo ? ` ${a.classNo}반` : ""}</td>
+                      <td className="num">{a.groupNo ? `${a.groupNo}부 ` : ""}{a.grade ? `${a.grade}학년` : "-"}{a.classNo ? ` ${a.classNo}반` : ""}</td>
                       <td className="num">{a.phone || "-"}</td>
                       <td className="t-sm" style={{ minWidth: 180, maxWidth: 280, whiteSpace: "pre-wrap" }}>{a.hope || <span className="muted">-</span>}</td>
                       <td>
@@ -171,7 +171,7 @@ export function Bible() {
 
 function RoundEditor({ round, year, onClose }: { round: BibleRound | null; year: number; onClose: (id?: string) => void }) {
   const d = useData();
-  const [title, setTitle] = useState(round?.title ?? `${year} 성경통독`);
+  const [title, setTitle] = useState(round?.title ?? `${year}년 주빛`);
   const [y, setY] = useState(String(round?.year ?? year));
   const [open, setOpen] = useState(round?.open ?? false);
   const [err, setErr] = useState<string | null>(null);

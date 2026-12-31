@@ -288,6 +288,8 @@ export interface BibleApp {
   id: string;
   roundId: string;
   name: string;
+  /** 예배 그룹: 1부·2부 */
+  groupNo?: number | null;
   grade: number | null;
   classNo: number | null;
   phone: string;

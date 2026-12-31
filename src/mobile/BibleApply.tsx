@@ -1,7 +1,7 @@
 // 성경통독 공개 신청 페이지 (로그인 없음): /apply/bible
 // 신청서를 넣기만 한다. 학생 명단이나 다른 사람의 신청서는 이 페이지에서 볼 수 없다.
 import { useEffect, useState } from "react";
-import { DEPT_TITLE, GRADES } from "../config/dept";
+import { DEPT_TITLE, GRADES, GROUPS } from "../config/dept";
 import { BIBLE_HOPE_MAX } from "../lib/bible";
 import { formatPhone } from "../lib/phone";
 import { bibleOpenRound, submitBible } from "../lib/store";
@@ -14,6 +14,7 @@ const CLASS_NOS = [1, 2, 3, 4, 5, 6, 7, 8];
 export function BibleApply() {
   const [round, setRound] = useState<BibleRound | null | "error" | undefined>(undefined);
   const [name, setName] = useState("");
+  const [groupNo, setGroupNo] = useState<number | null>(null);
   const [grade, setGrade] = useState<number | null>(null);
   const [classNo, setClassNo] = useState<number | null>(null);
   const [phone, setPhone] = useState("");
@@ -27,12 +28,12 @@ export function BibleApply() {
     void bibleOpenRound().then(setRound);
   }, []);
 
-  const reset = () => { setName(""); setGrade(null); setClassNo(null); setHope(""); setErr(null); setDone(null); };
+  const reset = () => { setName(""); setGroupNo(null); setGrade(null); setClassNo(null); setHope(""); setErr(null); setDone(null); };
 
   const submit = async () => {
     if (!round || round === "error") return;
     setBusy(true);
-    const e = await submitBible(round.id, { name, grade, classNo, phone, hope });
+    const e = await submitBible(round.id, { name, groupNo, grade, classNo, phone, hope });
     setBusy(false);
     if (e) return setErr(e);
     setErr(null);
@@ -44,7 +45,7 @@ export function BibleApply() {
       <img src="/logo.png" alt="" width={72} height={72} style={{ borderRadius: "50%" }} />
       <div className="col center g4">
         <span className="t-sm muted">{DEPT_TITLE}</span>
-        <h1 className="t-2xl sb c-primary">{round && round !== "error" ? round.title : "성경통독"} 신청</h1>
+        <h1 className="t-2xl sb c-primary" style={{ textAlign: "center" }}>{round && round !== "error" ? round.title : "성경통독"} 신청</h1>
       </div>
     </div>
   );
@@ -67,7 +68,19 @@ export function BibleApply() {
         <label className="col g6">
           <span className="t-sm sb">아이 이름 <span className="c-error">*</span></span>
           <div className="input"><input value={name} maxLength={30} placeholder="예: 홍길동" onChange={(e) => setName(e.target.value)} /></div>
+          <span className="t-xs muted">교회에 등록된 이름과 똑같이 적어 주세요. 이름이 다르면(별명, 오타, 띄어쓰기 등) 출석부의 아이와 연결되지 않습니다.</span>
         </label>
+        <div className="note-box t-xs" style={{ background: "var(--canvas)", borderRadius: 12, padding: "12px 14px", lineHeight: 1.6 }}>
+          <strong className="sb">새친구도 신청할 수 있어요.</strong> 아직 출석부에 등록되지 않은 아이라면 이름·예배(1부·2부)·학년·보호자 연락처만 적어 주세요. 반을 모르면 비워 두셔도 됩니다. 선생님께서 확인한 뒤 새친구로 등록하고 연락드릴게요.
+        </div>
+        <div className="col g6">
+          <span className="t-sm sb">예배 <span className="c-error">*</span></span>
+          <div className="row g8 wrap">
+            {GROUPS.map((g) => (
+              <button type="button" key={g} className={`chip${groupNo === g ? " on" : ""}`} aria-pressed={groupNo === g} onClick={() => setGroupNo(g)}>{g}부</button>
+            ))}
+          </div>
+        </div>
         <div className="col g6">
           <span className="t-sm sb">학년 <span className="c-error">*</span></span>
           <div className="row g8 wrap">
@@ -90,7 +103,7 @@ export function BibleApply() {
         </label>
         <label className="col g6">
           <span className="t-sm sb">성경 통독에 기대하는 점</span>
-          <textarea className="area" value={hope} maxLength={BIBLE_HOPE_MAX} placeholder="자유롭게 적어 주세요" onChange={(e) => setHope(e.target.value)} />
+          <textarea className="area" value={hope} maxLength={BIBLE_HOPE_MAX} placeholder={"예) 매일 성경 읽는 습관을 들이고 싶어요.\n예) 아이와 함께 말씀을 읽으며 하나님을 더 가까이 만나길 기대해요."} onChange={(e) => setHope(e.target.value)} />
         </label>
         {err && <p className="t-sm c-error" role="alert">{err}</p>}
         <Button type="submit" block disabled={busy}>{busy ? "신청하는 중…" : "신청하기"}</Button>
