@@ -5,7 +5,7 @@ import { GROUPS } from "../config/dept";
 import { fmtStamp } from "../lib/date";
 import { toast } from "../lib/remote";
 import { download, toCSV } from "../lib/stats";
-import { autoLinkBibleApps, classLabel, deleteBibleRound, setBibleCanceled, linkBibleApp, saveBibleRound, useData } from "../lib/store";
+import { autoLinkBibleApps, classLabel, deleteBibleRound, setBibleCanceled, deleteBibleApps, linkBibleApp, saveBibleRound, useData } from "../lib/store";
 import type { BibleApp, BibleRound, Data, Student } from "../lib/types";
 import { Badge, Button, Icon, Modal, Switch } from "../ui";
 import { Page } from "./AdminApp";
@@ -68,6 +68,11 @@ export function Bible() {
     if (!a.canceled && !window.confirm(`${a.name} 신청을 취소로 표시할까요? 신청서는 남고, 명단과 인원에서만 빠집니다.`)) return;
     const err = await setBibleCanceled(a.id, !a.canceled);
     if (err) toast(err, "error");
+  };
+  const removeCanceled = async (a: BibleApp) => {
+    if (!window.confirm(`${a.name} 신청서를 완전히 삭제할까요? 삭제하면 되돌릴 수 없습니다.`)) return;
+    const err = await deleteBibleApps([a.id]);
+    toast(err ?? "신청서를 삭제했습니다.", err ? "error" : undefined);
   };
 
   return (
@@ -155,7 +160,7 @@ export function Bible() {
                           {m && !a.canceled && <span className="t-xs muted">{m.student ? `추천: ${stuLabel(d, m.student)} (${m.why})` : m.why}</span>}
                         </div>
                       </td>
-                      <td><Button variant="outline" size="s" className={a.canceled ? undefined : "btn-del"} onClick={() => void toggleCancel(a)}>{a.canceled ? "취소 풀기" : "신청 취소"}</Button></td>
+                      <td><Button variant="outline" size="s" className={a.canceled ? undefined : "btn-del"} onClick={() => void toggleCancel(a)}>{a.canceled ? "취소 풀기" : "신청 취소"}</Button>{a.canceled && <Button variant="outline" size="s" className="btn-del" style={{ marginLeft: 6 }} onClick={() => void removeCanceled(a)}>삭제</Button>}</td>
                     </tr>
                   );
                 })}
