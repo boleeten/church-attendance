@@ -1,10 +1,10 @@
-// 관리자: 성경통독 신청 관리 (회차·신청서·출석부 학생 연결·구글폼 응답 가져오기)
-import { useRef, useState } from "react";
-import { BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, parseFormRows, roundLabel } from "../lib/bible";
+// 관리자: 성경통독 신청 관리 (회차·신청서·출석부 학생 연결·신청서 CSV 받기)
+import { useState } from "react";
+import { BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, roundLabel } from "../lib/bible";
 import { fmtStamp } from "../lib/date";
 import { toast } from "../lib/remote";
-import { download, parseCSV, toCSV } from "../lib/stats";
-import { autoLinkBibleApps, classLabel, deleteBibleApps, deleteBibleRound, importBibleApps, linkBibleApp, saveBibleRound, useData } from "../lib/store";
+import { download, toCSV } from "../lib/stats";
+import { autoLinkBibleApps, classLabel, deleteBibleApps, deleteBibleRound, linkBibleApp, saveBibleRound, useData } from "../lib/store";
 import type { BibleApp, BibleRound, Data, Student } from "../lib/types";
 import { Badge, Button, Icon, Modal, Switch } from "../ui";
 import { Page } from "./AdminApp";
@@ -25,7 +25,6 @@ export function Bible() {
   const [show, setShow] = useState("");
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"apps" | "roster">("apps");
-  const file = useRef<HTMLInputElement>(null);
 
   const apps = (d.bibleApps ?? []).filter((a) => a.roundId === round?.id);
   const keys = new Map<string, number>();
@@ -51,14 +50,6 @@ export function Bible() {
     if (!round) return;
     const r = await autoLinkBibleApps(round.id);
     toast(r.error ?? (r.linked ? `${r.linked}건을 출석부 학생에 연결했습니다.` : "새로 연결할 수 있는 신청서가 없습니다. 남은 건은 직접 골라 주세요."), r.error ? "error" : "info");
-  };
-  const importCsv = async (f: File) => {
-    if (!round) return;
-    const list = parseFormRows(parseCSV(await f.text()), round.id);
-    if (!list.length) return toast("이름 칸이 있는 구글폼 응답 CSV가 아닙니다. 구글 시트에서 '파일 › 다운로드 › CSV'로 받은 파일을 올려 주세요.", "error");
-    if (!window.confirm(`'${round.title}'에 신청서 ${list.length}건을 가져올까요? 같은 아이가 이미 있으면 하나로 합칩니다.`)) return;
-    const r = await importBibleApps(round.id, list);
-    toast(r.error ?? `새로 ${r.added}건, 합친 중복 ${r.merged}건. 학생 연결 ${r.linked}건 (남은 건은 '확인 필요'에서 골라 주세요).`, r.error ? "error" : "info");
   };
   const exportCsv = () => {
     if (!round) return;
@@ -118,9 +109,7 @@ export function Bible() {
             <h2>신청 {apps.length}건 <span className="muted sb">· 연결 {linked} · 확인 필요 {apps.length - linked}</span></h2>
             <div className="row g8 wrap">
               <Button variant="secondary" size="s" disabled={linked === apps.length} onClick={() => void auto()}>학생 자동 연결</Button>
-              <Button variant="outline" size="s" onClick={() => file.current?.click()}>구글폼 응답 가져오기</Button>
-              <Button variant="outline" size="s" disabled={!apps.length} onClick={exportCsv}><Icon name="download" size={14} />Excel 다운로드</Button>
-              <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCsv(f); e.target.value = ""; }} />
+              <Button variant="outline" size="s" disabled={!apps.length} onClick={exportCsv}><Icon name="download" size={14} />신청서 CSV 다운로드</Button>
             </div>
           </div>
           <div className="filter-row">
@@ -215,7 +204,7 @@ function RoundEditor({ round, year, onClose }: { round: BibleRound | null; year:
           <SelectBox label="회차" value={no} onChange={setNo}>
             {Array.from({ length: BIBLE_ROUNDS_PER_YEAR }, (_, i) => i + 1).map((n) => <option key={n} value={String(n)}>{n}회차{used(parseInt(y, 10)).includes(n) ? " (이미 있음)" : ""}</option>)}
           </SelectBox>
-          <span className="t-xs muted">신청서의 학년을 이 학년도 기준으로 보고, 지금 학년으로 바꿔 학생을 찾습니다. 예전 구글폼(2025년 1월)은 2025로 두세요.</span></div>
+          <span className="t-xs muted">신청서의 학년을 이 학년도 기준으로 보고, 지금 학년으로 바꿔 학생을 찾습니다.</span></div>
         <div className="row between g8" style={{ alignItems: "center" }}><span className="t-sm">신청 받기 <span className="muted">(켜면 다른 회차는 닫힙니다)</span></span><Switch on={open} onChange={setOpen} label="신청 받기" /></div>
         {err && <p className="t-sm c-error" role="alert">{err}</p>}
       </div>
@@ -247,7 +236,7 @@ function Roster({ d, apps, title }: { d: Data; apps: BibleApp[]; title: string }
     <section className="panel col g16">
       <div className="row between wrap g8">
         <h2>신청자 {linked.length + unlinked.length}명 <span className="muted sb">· {groups.map((g) => `${g}부 ${byClass.filter((x) => x.c.group === g).reduce((n, x) => n + x.list.length, 0)}명`).join(" · ")}{unlinked.length ? ` · 확인 필요 ${unlinked.length}명` : ""}</span></h2>
-        <Button variant="outline" size="s" disabled={!linked.length && !unlinked.length} onClick={exportCsv}><Icon name="download" size={14} />명단 Excel</Button>
+        <Button variant="outline" size="s" disabled={!linked.length && !unlinked.length} onClick={exportCsv}><Icon name="download" size={14} />명단 CSV 다운로드</Button>
       </div>
       {!linked.length && !unlinked.length && <p className="empty">아직 신청자가 없습니다.</p>}
       <div className="bible-roster">
