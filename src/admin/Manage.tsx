@@ -701,7 +701,7 @@ export function Students() {
               {view.map(({ s, c, teacher }) => (
                 <tr key={s.id}>
                   <td><input type="checkbox" checked={sel.has(s.id)} onChange={() => toggle(s.id)} aria-label={`${s.name} 선택`} /></td>
-                  <td><span className="row g8"><PhotoAvatar name={s.name} photo={s.photo} size={40} /><strong className="sb">{s.name}</strong>{bibleTagsOf(d, s.id).map((t) => <Badge key={t} tone="fresh">{t}</Badge>)}{careIds.has(s.id) && <Badge tone="info">양육</Badge>}{readyIds.has(s.id) && <Badge tone="warning">반 배정 대상</Badge>}</span></td>
+                  <td><span className="row g8"><PhotoAvatar name={s.name} photo={s.photo} size={40} /><strong className="sb">{s.name}</strong>{careIds.has(s.id) && <Badge tone="info">양육</Badge>}{bibleTagsOf(d, s.id).map((t) => <Badge key={t} tone="fresh">{t}</Badge>)}{readyIds.has(s.id) && <Badge tone="warning">반 배정 대상</Badge>}</span></td>
                   <td>{s.gender ?? "-"}</td>
                   <td className="num">{fmtBirth(s.birthDate) || "-"}</td>
                   <td>{c ? `${c.group}부` : "-"}</td><td>{c ? (c.grade ? gradeName(c.grade) : "새친구") : "-"}</td><td>{s.status === "장결자" && c?.grade !== 0 ? <span className="col"><span className="sb c-warning">장결자반</span>{c && <span className="t-xs muted">원래 {c.no}반</span>}</span> : c ? (c.grade ? `${c.no}반` : "새친구반") : <span className="sb c-warning">미배정</span>}</td>
