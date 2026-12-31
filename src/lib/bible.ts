@@ -2,6 +2,12 @@
 import type { BibleApp, BibleRound, Data, Student } from "./types";
 
 export const BIBLE_HOPE_MAX = 500;
+/** 1년에 받을 수 있는 최대 회차 */
+export const BIBLE_ROUNDS_PER_YEAR = 3;
+/** 회차 정렬: 최근 연도·뒤 회차 먼저 */
+export const roundOrder = (a: BibleRound, b: BibleRound) => b.year - a.year || (b.no ?? 1) - (a.no ?? 1) || b.createdAt.localeCompare(a.createdAt);
+/** 예) 2027년 1회차 · 2027년 6기 주빛 */
+export const roundLabel = (r: BibleRound) => `${r.year}년 ${r.no ?? 1}회차 · ${r.title}`;
 export const digits = (s: string) => s.replace(/\D/g, "");
 const norm = (s: string) => s.replace(/\s/g, "");
 

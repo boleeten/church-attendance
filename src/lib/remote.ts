@@ -131,7 +131,7 @@ async function loadAll(): Promise<Data> {
     events,
     eventReplies,
     eventComments: eventComments.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    bibleRounds: desc(bibleRounds, "createdAt"),
+    bibleRounds: bibleRounds.sort((a, b) => b.year - a.year || (b.no ?? 1) - (a.no ?? 1)),
     bibleApps: bibleApps.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     // 저장된 학년도가 지난해여도 새해 첫 주일부터는 그해 학년도로 본다 (1월 첫 주일이 출석부에 나오도록)
     settings: ((x) => ({ ...x, year: Math.max(x.year, defaultSettings().year) }))({ ...defaultSettings(), ...(settings[0]?.data ?? {}) }),
@@ -158,7 +158,7 @@ const LIVE_TABLES = ["student_marks", "teacher_marks", "sessions"] as const;
 /** 공개 신청 페이지(로그인 없음): 지금 신청을 받는 회차 */
 export async function openBibleRound(): Promise<BibleRound | null | "error"> {
   if (!sb) return null;
-  const { data, error } = await sb.from("bible_rounds").select("id,title,year,open,created_at").eq("open", true).order("created_at", { ascending: false }).limit(1);
+  const { data, error } = await sb.from("bible_rounds").select("id,title,year,no,open,created_at").eq("open", true).order("created_at", { ascending: false }).limit(1);
   if (error) return "error";
   return data?.[0] ? (mapKeys(data[0], camel) as unknown as BibleRound) : null;
 }

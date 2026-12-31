@@ -279,6 +279,8 @@ export interface BibleRound {
   title: string;
   /** 이 회차의 학년도: 신청서의 학년을 지금 학년으로 바꿀 때 쓴다 */
   year: number;
+  /** 그해 몇 번째 모집인지 (1~3, 1년에 최대 3회) */
+  no?: number;
   open: boolean;
   createdAt: string;
 }

@@ -3,7 +3,7 @@ import { addDays, diffDays, newSeriesId, repeatDates, repeatLabel, seriesFrom, t
 import { classLong, classShort as deptClassShort, gradeName, gradesText, GRADES, GROUPS, LAST_GRADE, LOWER_GRADES } from "../config/dept";
 import { buildSeed, defaultSettings, TEMP_PASSWORD } from "./seed";
 import { flushWrites, openBibleRound, remote, remoteEnabled, submitBibleApp, toast, type LiveChange } from "./remote";
-import { BIBLE_HOPE_MAX, dupKey, matchStudent } from "./bible";
+import { BIBLE_HOPE_MAX, BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, roundOrder } from "./bible";
 import { fmtDot, todayISO } from "./date";
 import { blobToDataUrl } from "./image";
 import { formatPhone } from "./phone";
@@ -38,7 +38,7 @@ function load(): Data {
       if (d.version === 1) {
         d.settings.year = Math.max(d.settings.year, defaultSettings().year);
         // 성경통독 기능 이전에 만든 데모 데이터: 신청을 받는 회차 하나를 넣어 둔다
-        if (!d.bibleRounds) d.bibleRounds = [{ id: "br_demo", title: "2027년 6기 주빛", year: d.settings.year, open: true, createdAt: new Date().toISOString() }];
+        if (!d.bibleRounds) d.bibleRounds = [{ id: "br_demo", title: "2027년 6기 주빛", year: d.settings.year, no: 1, open: true, createdAt: new Date().toISOString() }];
         d.bibleRounds.forEach((r) => { if (r.id === "br_demo" && /성경통독$/.test(r.title)) r.title = "2027년 6기 주빛"; });
         d.bibleApps ??= [];
         return pruneNotifications(d);
@@ -1330,9 +1330,14 @@ export async function saveBibleRound(r: Omit<BibleRound, "id" | "createdAt"> & {
   if (!title) return "회차 이름을 입력해 주세요.";
   const before = data.bibleRounds ?? [];
   const old = before.find((x) => x.id === r.id);
-  const row: BibleRound = { id: r.id ?? `br_${Date.now().toString(36)}${uid()}`, title, year: r.year, open: r.open, createdAt: old?.createdAt ?? now() };
+  const no = r.no ?? 1;
+  if (!(no >= 1 && no <= BIBLE_ROUNDS_PER_YEAR)) return `회차는 1~${BIBLE_ROUNDS_PER_YEAR}회차 중에서 골라 주세요.`;
+  const sameYear = before.filter((x) => x.id !== r.id && x.year === r.year);
+  if (sameYear.some((x) => (x.no ?? 1) === no)) return `${r.year}년 ${no}회차는 이미 있습니다. 다른 회차를 골라 주세요.`;
+  if (sameYear.length >= BIBLE_ROUNDS_PER_YEAR) return `${r.year}년에는 이미 ${BIBLE_ROUNDS_PER_YEAR}회차까지 있습니다. (1년에 최대 ${BIBLE_ROUNDS_PER_YEAR}회)`;
+  const row: BibleRound = { id: r.id ?? `br_${Date.now().toString(36)}${uid()}`, title, year: r.year, no, open: r.open, createdAt: old?.createdAt ?? now() };
   const closed = row.open ? before.filter((x) => x.id !== row.id && x.open).map((x) => ({ ...x, open: false })) : [];
-  data.bibleRounds = [row, ...before.filter((x) => x.id !== row.id).map((x) => closed.find((c) => c.id === x.id) ?? x)].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  data.bibleRounds = [row, ...before.filter((x) => x.id !== row.id).map((x) => closed.find((c) => c.id === x.id) ?? x)].sort(roundOrder);
   emit();
   const err = await remote.upsertMany("bible_rounds", [row, ...closed]);
   if (err) { data.bibleRounds = before; emit(); return extraError("성경통독 회차", err); }

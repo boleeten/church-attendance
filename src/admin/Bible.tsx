@@ -1,6 +1,6 @@
 // 관리자: 성경통독 신청 관리 (회차·신청서·출석부 학생 연결·구글폼 응답 가져오기)
 import { useRef, useState } from "react";
-import { dupKey, matchStudent, parseFormRows } from "../lib/bible";
+import { BIBLE_ROUNDS_PER_YEAR, dupKey, matchStudent, parseFormRows, roundLabel } from "../lib/bible";
 import { fmtStamp } from "../lib/date";
 import { toast } from "../lib/remote";
 import { download, parseCSV, toCSV } from "../lib/stats";
@@ -24,6 +24,7 @@ export function Bible() {
   const [edit, setEdit] = useState<BibleRound | "new" | null>(null);
   const [show, setShow] = useState("");
   const [q, setQ] = useState("");
+  const [tab, setTab] = useState<"apps" | "roster">("apps");
   const file = useRef<HTMLInputElement>(null);
 
   const apps = (d.bibleApps ?? []).filter((a) => a.roundId === round?.id);
@@ -83,7 +84,7 @@ export function Bible() {
           <div className="row g8 wrap">
             {rounds.length > 0 && (
               <SelectBox label="회차" value={round?.id ?? ""} onChange={setRoundId}>
-                {rounds.map((r) => <option key={r.id} value={r.id}>{r.title}{r.open ? " (신청 받는 중)" : ""}</option>)}
+                {rounds.map((r) => <option key={r.id} value={r.id}>{roundLabel(r)}{r.open ? " (신청 받는 중)" : ""}</option>)}
               </SelectBox>
             )}
             {round && <Button variant="outline" size="s" onClick={() => setEdit(round)}>회차 고치기</Button>}
@@ -105,6 +106,13 @@ export function Bible() {
       </section>
 
       {round && (
+        <div className="seg" role="tablist" style={{ alignSelf: "flex-start" }}>
+          <button type="button" role="tab" aria-selected={tab === "apps"} className={tab === "apps" ? "on" : ""} onClick={() => setTab("apps")}>신청서 관리 ({apps.length})</button>
+          <button type="button" role="tab" aria-selected={tab === "roster"} className={tab === "roster" ? "on" : ""} onClick={() => setTab("roster")}>신청자 명단 (반별)</button>
+        </div>
+      )}
+      {round && tab === "roster" && <Roster d={d} apps={apps} title={roundLabel(round)} />}
+      {round && tab === "apps" && (
         <section className="panel col g12">
           <div className="row between wrap g8">
             <h2>신청 {apps.length}건 <span className="muted sb">· 연결 {linked} · 확인 필요 {apps.length - linked}</span></h2>
@@ -173,6 +181,8 @@ function RoundEditor({ round, year, onClose }: { round: BibleRound | null; year:
   const d = useData();
   const [title, setTitle] = useState(round?.title ?? `${year}년 주빛`);
   const [y, setY] = useState(String(round?.year ?? year));
+  const used = (yy: number) => (d.bibleRounds ?? []).filter((r) => r.year === yy && r.id !== round?.id).map((r) => r.no ?? 1);
+  const [no, setNo] = useState(String(round?.no ?? (Array.from({ length: BIBLE_ROUNDS_PER_YEAR }, (_, i) => i + 1).find((n) => !used(year).includes(n)) ?? 1)));
   const [open, setOpen] = useState(round?.open ?? false);
   const [err, setErr] = useState<string | null>(null);
   const count = round ? (d.bibleApps ?? []).filter((a) => a.roundId === round.id).length : 0;
@@ -180,7 +190,7 @@ function RoundEditor({ round, year, onClose }: { round: BibleRound | null; year:
     const n = parseInt(y, 10);
     if (!(n >= 2000 && n <= 2100)) return setErr("학년도를 숫자로 입력해 주세요. 예: 2027");
     const before = new Set((d.bibleRounds ?? []).map((r) => r.id));
-    const e = await saveBibleRound({ id: round?.id, title, year: n, open });
+    const e = await saveBibleRound({ id: round?.id, title, year: n, no: Number(no), open });
     if (e) return setErr(e);
     onClose(round?.id ?? (d.bibleRounds ?? []).find((r) => !before.has(r.id))?.id);
   };
@@ -200,10 +210,67 @@ function RoundEditor({ round, year, onClose }: { round: BibleRound | null; year:
       <div className="col g12">
         <div className="field"><label>회차 이름</label><div className="input m"><input value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} /></div></div>
         <div className="field"><label>학년도</label><div className="input m"><input inputMode="numeric" value={y} onChange={(e) => setY(e.target.value)} /></div>
+          </div>
+        <div className="field"><label>회차 (1년에 최대 {BIBLE_ROUNDS_PER_YEAR}회)</label>
+          <SelectBox label="회차" value={no} onChange={setNo}>
+            {Array.from({ length: BIBLE_ROUNDS_PER_YEAR }, (_, i) => i + 1).map((n) => <option key={n} value={String(n)}>{n}회차{used(parseInt(y, 10)).includes(n) ? " (이미 있음)" : ""}</option>)}
+          </SelectBox>
           <span className="t-xs muted">신청서의 학년을 이 학년도 기준으로 보고, 지금 학년으로 바꿔 학생을 찾습니다. 예전 구글폼(2025년 1월)은 2025로 두세요.</span></div>
         <div className="row between g8" style={{ alignItems: "center" }}><span className="t-sm">신청 받기 <span className="muted">(켜면 다른 회차는 닫힙니다)</span></span><Switch on={open} onChange={setOpen} label="신청 받기" /></div>
         {err && <p className="t-sm c-error" role="alert">{err}</p>}
       </div>
     </Modal>
+  );
+}
+
+/** 신청자 명단: 연결된 학생을 지금 반별로, 연결 안 된 신청서는 따로 */
+function Roster({ d, apps, title }: { d: Data; apps: BibleApp[]; title: string }) {
+  const seen = new Set<string>();
+  const linked: { s: Student; a: BibleApp }[] = [];
+  apps.forEach((a) => {
+    const s = a.studentId ? d.students.find((x) => x.id === a.studentId) : undefined;
+    if (s && !seen.has(s.id)) { seen.add(s.id); linked.push({ s, a }); }
+  });
+  const unlinked = apps.filter((a) => !a.studentId || !d.students.some((x) => x.id === a.studentId));
+  const byClass = d.classes
+    .map((c) => ({ c, list: linked.filter((x) => x.s.classId === c.id).sort((p, q) => p.s.name.localeCompare(q.s.name, "ko")) }))
+    .filter((x) => x.list.length);
+  const noClass = linked.filter((x) => !d.classes.some((c) => c.id === x.s.classId));
+  const groups = [...new Set(byClass.map((x) => x.c.group))];
+  const exportCsv = () => download(`${title}_신청자명단.csv`, toCSV([
+    ["부", "학년", "반", "이름", "보호자 연락처", "기대하는 점"],
+    ...byClass.flatMap(({ c, list }) => list.map(({ s, a }) => [`${c.group}부`, c.grade, c.no, s.name, s.guardianPhone || a.phone, a.hope])),
+    ...noClass.map(({ s, a }) => ["", "", "미배정", s.name, s.guardianPhone || a.phone, a.hope]),
+    ...unlinked.map((a) => [a.groupNo ? `${a.groupNo}부` : "", a.grade ?? "", "확인 필요", a.name, a.phone, a.hope]),
+  ]));
+  return (
+    <section className="panel col g16">
+      <div className="row between wrap g8">
+        <h2>신청자 {linked.length + unlinked.length}명 <span className="muted sb">· {groups.map((g) => `${g}부 ${byClass.filter((x) => x.c.group === g).reduce((n, x) => n + x.list.length, 0)}명`).join(" · ")}{unlinked.length ? ` · 확인 필요 ${unlinked.length}명` : ""}</span></h2>
+        <Button variant="outline" size="s" disabled={!linked.length && !unlinked.length} onClick={exportCsv}><Icon name="download" size={14} />명단 Excel</Button>
+      </div>
+      {!linked.length && !unlinked.length && <p className="empty">아직 신청자가 없습니다.</p>}
+      <div className="bible-roster">
+        {byClass.map(({ c, list }) => (
+          <div key={c.id} className="card pad col g8">
+            <div className="row between"><strong className="sb">{classLabel(c)}</strong><span className="t-sm muted">{list.length}명</span></div>
+            <div className="row g6 wrap">{list.map(({ s }) => <Badge key={s.id} tone="info">{s.name}</Badge>)}</div>
+          </div>
+        ))}
+        {noClass.length > 0 && (
+          <div className="card pad col g8">
+            <div className="row between"><strong className="sb">반 미배정</strong><span className="t-sm muted">{noClass.length}명</span></div>
+            <div className="row g6 wrap">{noClass.map(({ s }) => <Badge key={s.id}>{s.name}</Badge>)}</div>
+          </div>
+        )}
+        {unlinked.length > 0 && (
+          <div className="card pad col g8">
+            <div className="row between"><strong className="sb">확인 필요 (출석부와 연결 안 됨)</strong><span className="t-sm muted">{unlinked.length}명</span></div>
+            <div className="row g6 wrap">{unlinked.map((a) => <Badge key={a.id} tone="warning">{a.name}{a.grade ? ` · ${a.groupNo ? `${a.groupNo}부 ` : ""}${a.grade}학년` : ""}</Badge>)}</div>
+            <span className="t-xs muted">'신청서 관리'에서 학생을 골라 연결하면 반 명단으로 옮겨집니다.</span>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

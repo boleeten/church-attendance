@@ -12,9 +12,13 @@ create table if not exists public.bible_rounds (
   id text primary key,
   title text not null check (char_length(title) between 1 and 40),
   year int not null check (year between 2000 and 2100),
+  no int not null default 1 check (no between 1 and 3), -- 그해 몇 번째 모집 (1년에 최대 3회)
   open boolean not null default false,
   created_at timestamptz not null default now()
 );
+-- 이 파일을 예전에 실행했어도 회차 칸을 더한다
+alter table public.bible_rounds add column if not exists no int not null default 1 check (no between 1 and 3);
+create unique index if not exists bible_rounds_year_no on public.bible_rounds (year, no);
 alter table public.bible_rounds enable row level security;
 drop policy if exists bible_rounds_read_open on public.bible_rounds;
 create policy bible_rounds_read_open on public.bible_rounds for select to anon using (open);

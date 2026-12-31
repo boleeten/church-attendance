@@ -266,7 +266,7 @@ export function buildSeed(): Data {
     receipts,
     events,
     // 성경통독: 지금 신청을 받는 회차와 샘플 신청서 (한 건은 출석부에 없는 이름이라 '확인 필요')
-    bibleRounds: [{ id: "br_demo", title: "2027년 6기 주빛", year, open: true, createdAt: new Date(Date.now() - 864e5 * 3).toISOString() }],
+    bibleRounds: [{ id: "br_demo", title: "2027년 6기 주빛", year, no: 1, open: true, createdAt: new Date(Date.now() - 864e5 * 3).toISOString() }],
     bibleApps: [
       ...students.slice(0, 2).map((s, i) => ({ id: `ba_demo${i}`, roundId: "br_demo", name: s.name, groupNo: classes.find((c) => c.id === s.classId)?.group ?? null, grade: classes.find((c) => c.id === s.classId)?.grade ?? null, classNo: classes.find((c) => c.id === s.classId)?.no ?? null, phone: s.guardianPhone, hope: i ? "매일 말씀 읽는 습관이 생기길 기대해요" : "", studentId: s.id, source: "form" as const, createdAt: new Date(Date.now() - 864e5 * (2 - i)).toISOString() })),
       { id: "ba_demo9", roundId: "br_demo", name: "한새봄", groupNo: 1, grade: 4, classNo: 2, phone: "010-1234-5678", hope: "새로 왔는데 함께하고 싶어요", studentId: null, source: "form" as const, createdAt: new Date().toISOString() },
