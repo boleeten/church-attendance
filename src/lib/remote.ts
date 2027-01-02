@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { makeThumb } from "./image";
 import { thumbPath } from "./thumb";
 import { defaultSettings } from "./seed";
+import type { ThemeBg } from "./themeBg";
 import type { BibleApp, BibleRound, CalendarEvent, CareLog, Data, EventComment, EventReply, Mark, MessageReceipt, NoteComment, TeacherMessage, User } from "./types";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -395,6 +396,24 @@ export const remote = {
       if (t) await sb.storage.from(MSG_BUCKET).upload(thumbPath(path), t, { contentType: "image/jpeg", upsert: false });
     }
     return paths;
+  },
+  /** 화면 선택 배경. 없으면 null, 읽지 못하면 undefined */
+  async themeBg(): Promise<ThemeBg | null | undefined> {
+    if (!sb) return undefined;
+    const { data, error } = await sb.from("theme_background").select("image,width,height,bytes,updated_at").maybeSingle();
+    if (error) return undefined;
+    return data ? (mapKeys(data, camel) as unknown as ThemeBg) : null;
+  },
+  async saveThemeBg(row: ThemeBg): Promise<string | null> {
+    if (!sb) return null;
+    const { error } = await sb.from("theme_background").upsert({ id: 1, ...mapKeys({ ...row }, snake) });
+    return error ? error.message : null;
+  },
+  async removeThemeBg(): Promise<string | null> {
+    if (!sb) return null;
+    // 권한이 없으면 오류 없이 0건이 되므로 지운 줄을 확인한다
+    const { data, error } = await sb.from("theme_background").delete().eq("id", 1).select("id");
+    return error ? error.message : data.length ? null : "이미 삭제되었거나 권한이 없습니다.";
   },
   /** 저장소에서 사진 파일을 완전히 지운다 */
   async removeMessageImages(paths: string[]): Promise<string | null> {

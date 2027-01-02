@@ -1,11 +1,12 @@
-import themeBg from "../assets/newyear-2027.jpg";
 import { useState } from "react";
 import { classLong, DEPT_TITLE, GRADES } from "../config/dept";
 import { useNavigate } from "react-router-dom";
 import { remoteEnabled, toast } from "../lib/remote";
 import { DEMO_PASSWORD } from "../lib/seed";
 import { changePassword, login, logout, me, passwordRules, resetDemo, useMe } from "../lib/store";
+import { useThemeBg } from "../lib/themeBg";
 import { Button, Icon, Note, PasswordInput } from "../ui";
+import { ThemeBgImage } from "../ui/ThemeBgImage";
 import { afterLoginPath, entryOptions, Phone, setTeacherGroup } from "./Shell";
 
 // [아이디, 버튼 이름, 설명, 로그인 후 열 화면]
@@ -149,20 +150,19 @@ export function ForcedPassword() {
   );
 }
 
-/** 화면 선택의 시즌 배경(2027 신년). false로 바꾸면 배경과 배치가 모두 원래 디자인으로 돌아간다 */
-const SHOW_THEME_BG = true;
-
 /** 들어갈 화면 선택 (교사 출결관리·관리자 화면 등 여러 화면을 쓰는 계정) */
 export function EntrySelect() {
   const nav = useNavigate();
   const u = useMe()!;
+  const bg = useThemeBg(); // 계정 총괄이 올린 배경. 없으면 원래 디자인
   const last = localStorage.getItem("ca-entry");
   const key = (o: { path: string; group?: number }) => o.path + (o.group ?? "");
   // 지난번에 고른 화면을 맨 위에 둔다
   const options = [...entryOptions(u)].sort((a, b) => Number(key(b) === last) - Number(key(a) === last));
   return (
     <Phone>
-      <div className={`col g16 ${SHOW_THEME_BG ? "entry-theme" : ""}`} style={{ padding: "64px 24px 32px", flex: 1, ...(SHOW_THEME_BG ? { backgroundImage: `url(${themeBg})` } : {}) }}>
+      <div className={`col g16 ${bg ? "entry-theme" : ""}`} style={{ padding: "64px 24px 32px", flex: 1 }}>
+        {bg && <ThemeBgImage src={bg.image} />}
         <div className="col g8" style={{ marginBottom: 8 }}>
           <img src="/logo.png" alt="" width={56} height={56} style={{ borderRadius: "50%" }} />
           <h1 className="t-2xl b">{u.name}님, 어디로 들어갈까요?</h1>

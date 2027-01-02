@@ -514,3 +514,31 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.month_birthdays(int) from public, anon;
 grant execute on function public.month_birthdays(int) to authenticated;
+
+-- ───────── 화면 선택 배경이미지 (2027-01-02) ─────────
+--  * 보기: 로그인한 교사·관리자
+--  * 올리기·바꾸기·삭제: 계정 총괄(owner)만
+
+create table if not exists public.theme_background (
+  id int primary key default 1 check (id = 1),
+  image text not null check (image ~ '^data:image/(jpeg|png|webp);base64,' and length(image) <= 720000),
+  width int not null check (width > 0),
+  height int not null check (height > 0),
+  bytes int not null check (bytes > 0),
+  updated_at timestamptz not null default now()
+);
+alter table public.theme_background enable row level security;
+revoke all on public.theme_background from public, anon, authenticated;
+grant select, insert, update, delete on public.theme_background to authenticated;
+
+drop policy if exists theme_bg_read on public.theme_background;
+create policy theme_bg_read on public.theme_background for select to authenticated using (is_member());
+drop policy if exists theme_bg_insert on public.theme_background;
+create policy theme_bg_insert on public.theme_background for insert to authenticated with check (is_member() and has_role('owner'));
+drop policy if exists theme_bg_update on public.theme_background;
+create policy theme_bg_update on public.theme_background for update to authenticated
+  using (is_member() and has_role('owner')) with check (is_member() and has_role('owner'));
+drop policy if exists theme_bg_delete on public.theme_background;
+create policy theme_bg_delete on public.theme_background for delete to authenticated using (is_member() and has_role('owner'));
+
+

@@ -880,6 +880,21 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .roster-tbl tr.roster-class td { background: var(--canvas); font-weight: 600; padding-left: 20px; }
 .roster-tbl tr.roster-check td { color: var(--warning); }
 .tablewrap.roster-wrap { border-radius: 0; box-shadow: inset 0 1px 0 var(--border), inset 0 -1px 0 var(--border); }
-/* 화면 선택의 시즌 배경 (Auth.tsx의 SHOW_THEME_BG가 켜져 있을 때만 쓰인다). 그림은 아래에 붙이고 위는 흰색으로 이어진다 */
-.entry-theme { padding-top: 28px !important; background: #fff center bottom calc(-1 * clamp(0px, 840px - 100dvh, 90px)) / 100% auto no-repeat; } /* 낮은 화면에서는 그림을 내려 해가 버튼에 덜 가리게 */
+/* 화면 선택 배경이미지 (관리자 › 배경이미지 설정에서 올렸을 때만). 그림은 아래에 붙이고 위는 흰색으로 이어진다 */
+.entry-theme { padding-top: 28px !important; position: relative; isolation: isolate; background: #fff; }
 .entry-theme > div > .muted { color: #5c5047; }
+.theme-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.theme-bg img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; -webkit-mask-image: linear-gradient(transparent, #000 25%); mask-image: linear-gradient(transparent, #000 25%); }
+.entry-theme > .theme-bg img { bottom: calc(-1 * clamp(0px, 840px - 100dvh, 90px)); } /* 낮은 화면에서는 그림을 내려 버튼에 덜 가리게 */
+.panel.theme-set { display: flex; flex-direction: row; gap: 32px; align-items: flex-start; }
+.theme-info { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+.theme-info dt { color: var(--muted); }
+.theme-info dd { margin: 0; }
+.theme-prev { position: relative; isolation: isolate; overflow: hidden; width: 200px; height: 433px; padding: 34px 13px; border: 1px solid var(--border); border-radius: 20px; background: var(--bg, #f5f7fb); display: flex; flex-direction: column; gap: 7px; }
+.theme-prev.on { background: #fff; padding-top: 15px; }
+.theme-prev i { display: block; flex: none; }
+.theme-prev .logo { width: 30px; height: 30px; border-radius: 50%; background: #d9dee6; }
+.theme-prev .line { width: 75%; height: 9px; border-radius: 5px; background: #c3cad5; }
+.theme-prev .line.short { width: 90%; height: 6px; margin-bottom: 6px; background: #dde2ea; }
+.theme-prev .card { height: 44px; border-radius: 9px; background: #fff; border: 1px solid var(--border); }
+@media (max-width: 760px) { .panel.theme-set { flex-direction: column; align-items: stretch; } }
