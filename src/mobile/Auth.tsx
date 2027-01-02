@@ -1,3 +1,4 @@
+import newYearBg from "../assets/newyear-2027.jpg";
 import { useState } from "react";
 import { classLong, DEPT_TITLE, GRADES } from "../config/dept";
 import { useNavigate } from "react-router-dom";
@@ -158,9 +159,9 @@ export function EntrySelect() {
   const options = [...entryOptions(u)].sort((a, b) => Number(key(b) === last) - Number(key(a) === last));
   return (
     <Phone>
-      <div className="col g16" style={{ padding: "64px 24px 32px", flex: 1 }}>
-        <div className="col g8" style={{ marginBottom: 8 }}>
-          <img src="/logo.png" alt="" width={56} height={56} style={{ borderRadius: "50%" }} />
+      <div className="col g16 entry-newyear" style={{ backgroundImage: `url(${newYearBg})` }}>
+        <img src="/logo.png" alt="" width={56} height={56} style={{ borderRadius: "50%" }} />
+        <div className="col g8 entry-head">
           <h1 className="t-2xl b">{u.name}님, 어디로 들어갈까요?</h1>
           <p className="muted">사용할 화면을 선택해 주세요. 들어간 뒤에도 메뉴에서 다른 화면으로 바꿀 수 있습니다.</p>
         </div>
