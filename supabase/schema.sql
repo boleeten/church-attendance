@@ -499,3 +499,18 @@ drop policy if exists care_read on public.care_logs;
 create policy care_read on public.care_logs for select to authenticated using (is_admin() or teaches_student(student_id));
 drop policy if exists care_write on public.care_logs;
 create policy care_write on public.care_logs for all to authenticated using (is_admin()) with check (is_admin());
+
+-- 부장 홈의 '이번 달 생일': 부장교사는 학생 표를 읽을 수 없으므로, 생일 표시에 필요한 이름·반·월·일만 돌려준다.
+-- 태어난 해, 연락처, 사진은 내보내지 않는다. 부장교사와 관리자만 결과를 받는다.
+create or replace function public.month_birthdays(m int)
+returns table (id text, name text, class_id text, day int)
+language sql stable security definer set search_path = public as $$
+  select s.id, s.name, s.class_id, extract(day from s.birth_date)::int
+  from students s
+  where (is_admin() or has_role('head'))
+    and extract(month from s.birth_date) = m
+    and s.status not in ('졸업', '교회이동', '진급예정')
+  order by 4, 2;
+$$;
+revoke all on function public.month_birthdays(int) from public, anon;
+grant execute on function public.month_birthdays(int) to authenticated;

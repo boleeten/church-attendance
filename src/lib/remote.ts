@@ -155,6 +155,13 @@ type MarkRow = { date: string; student_id?: string; teacher_id?: string; target?
 export type LiveChange = { table: "student_marks" | "teacher_marks" | "sessions"; deleted: boolean; row: MarkRow };
 const LIVE_TABLES = ["student_marks", "teacher_marks", "sessions"] as const;
 
+/** 부장 홈: 이번 달 생일 (부장교사는 학생 표를 읽을 수 없어 이름·반·날짜만 함수로 받는다). 실패하면 null */
+export async function headBirthdays(month: number): Promise<{ id: string; name: string; classId: string | null; day: number }[] | null> {
+  if (!sb) return null;
+  const { data, error } = await sb.rpc("month_birthdays", { m: month });
+  return error ? null : ((data ?? []) as Record<string, unknown>[]).map((r) => mapKeys(r, camel) as { id: string; name: string; classId: string | null; day: number });
+}
+
 /** 공개 신청 페이지(로그인 없음): 지금 신청을 받는 회차 */
 export async function openBibleRound(): Promise<BibleRound | null | "error"> {
   if (!sb) return null;

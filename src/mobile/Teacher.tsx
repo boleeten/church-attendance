@@ -4,7 +4,7 @@ import { bibleTagsOf, bibleTitlesOf } from "../lib/bible";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { addWeeks, currentSunday, todayISO, fmtBirth, fmtDateTimeKo, fmtDot, fmtKo, fmtMD, fmtStamp, sundaysOfMonth, ym } from "../lib/date";
 import { enablePush, pushPermission, sendTestNotification } from "../lib/push";
-import { toast } from "../lib/remote";
+import { headBirthdays, remoteEnabled, toast } from "../lib/remote";
 import { classSummary, consecutiveAbsences, monthBirthdays, newFriendsReady, NEW_FRIEND_WEEKS, groupTeachers, personRate, pctText, roster, teacherDuty, teacherSummary, yearSundays } from "../lib/stats";
 import { classLabel, logout, markAllRead, markRead, setPushAllowed, setUserPhone, setStudentInfo, setStudentPhoto, type StudentInfo, useData, useMe } from "../lib/store";
 import type { Gender, Student } from "../lib/types";
@@ -64,6 +64,52 @@ function Hero({ tone, date, dates, onDate, sum, unit, cta, to }: { tone: "teache
   );
 }
 
+/** 부서 전체 학생의 이번 달 생일 (반 없는 교사 홈, 부장 홈) */
+function MonthBirthdays() {
+  const d = useData();
+  const u = useMe()!;
+  const today = todayISO();
+  const month = +today.slice(5, 7);
+  const active = d.students.filter((s) => s.status !== "졸업" && s.status !== "교회이동" && s.status !== "진급예정");
+  // 운영에서 관리자가 아닌 부장교사는 학생 명단을 받지 않으므로 생일만 따로 받는다
+  const ask = remoteEnabled && !isAdmin(u) && u.roles.includes("head");
+  const [far, setFar] = useState<Awaited<ReturnType<typeof headBirthdays>> | undefined>();
+  useEffect(() => {
+    if (!ask) return;
+    let live = true;
+    void headBirthdays(month).then((x) => live && setFar(x), () => live && setFar(null));
+    return () => { live = false; };
+  }, [ask, month]);
+  const birthdays = ask
+    ? (far ?? []).map((b) => ({ s: { id: b.id, name: b.name, classId: b.classId, photo: undefined }, day: b.day, isToday: b.day === +today.slice(8, 10) }))
+    : monthBirthdays(active, month, today);
+  const empty = !ask || far ? `${month}월에 생일인 학생이 없습니다.` : far === null ? "생일을 불러오지 못했습니다." : "불러오는 중입니다.";
+  return (
+    <>
+      <div className="row between">
+        <h2 className="t-base b">이번 달 생일</h2>
+        <strong className="c-primary">{birthdays.length}명</strong>
+      </div>
+      <div className="card pad col g16">
+        {birthdays.length === 0 && <p className="muted" style={{ textAlign: "center" }}>{empty}</p>}
+        {birthdays.map(({ s, day, isToday }) => {
+          const c = d.classes.find((x) => x.id === s.classId);
+          return (
+            <div key={s.id} className="row g12">
+              <Avatar name={s.name} photo={s.photo} />
+              <div className="col g2 grow">
+                <strong className="t-base sb">{s.name}</strong>
+                <span className="t-xs muted">{c ? `${classLabel(c)} · ` : ""}{month}월 {day}일</span>
+              </div>
+              {isToday && <Badge tone="error">오늘</Badge>}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 /** 반을 맡지 않은 교사·행정팀의 교사 홈: 교사 공지, 일정, 이번 달 생일, 관리자 화면 바로가기 */
 function StaffHome() {
   const d = useData();
@@ -77,10 +123,6 @@ function StaffHome() {
   const notices = [...inbox, ...(admin ? (d.messages ?? []).filter((m) => !mineIds.has(m.id)) : [])]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 3);
-  const today = todayISO();
-  const month = +today.slice(5, 7);
-  const active = d.students.filter((s) => s.status !== "졸업" && s.status !== "교회이동" && s.status !== "진급예정");
-  const birthdays = monthBirthdays(active, month, today);
   return (
     <div className="mbody col g16">
       {admin && (
@@ -108,26 +150,7 @@ function StaffHome() {
         ))}
       </div>
       <MonthEvents base="/t" />
-      <div className="row between">
-        <h2 className="t-base b">이번 달 생일</h2>
-        <strong className="c-primary">{birthdays.length}명</strong>
-      </div>
-      <div className="card pad col g16">
-        {birthdays.length === 0 && <p className="muted" style={{ textAlign: "center" }}>{month}월에 생일인 학생이 없습니다.</p>}
-        {birthdays.map(({ s, day, isToday }) => {
-          const c = d.classes.find((x) => x.id === s.classId);
-          return (
-            <div key={s.id} className="row g12">
-              <Avatar name={s.name} photo={s.photo} />
-              <div className="col g2 grow">
-                <strong className="t-base sb">{s.name}</strong>
-                <span className="t-xs muted">{c ? `${classLabel(c)} · ` : ""}{month}월 {day}일</span>
-              </div>
-              {isToday && <Badge tone="error">오늘</Badge>}
-            </div>
-          );
-        })}
-      </div>
+      <MonthBirthdays />
       <TeacherFaces />
     </div>
   );
@@ -261,6 +284,7 @@ export function HeadHome() {
           ))}
         </div>
         <MonthEvents base="/h" />
+        <MonthBirthdays />
       </div>
       <MessagePopup base="/h" />
     </Phone>
