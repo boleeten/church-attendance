@@ -113,7 +113,7 @@ export function entryOptions(u: User): EntryOption[] {
     else out.push({ path: "/t", title: "담당 반 출석관리", desc: desc(classes), icon: "users" });
   }
   if (u.roles.includes("head")) out.push({ path: "/h", title: "교사 출결관리", desc: `${u.group ?? ""}부 교사 출석체크와 출석 이력`, icon: "calendar" });
-  if (!classes.length && !u.roles.includes("head") && isAdmin(u)) out.push({ path: "/t", title: "교사 홈", desc: "교사 공지·일정·이번 달 생일 보기", icon: "home" });
+  if (!classes.length && (u.roles.includes("head") || isAdmin(u))) out.push({ path: "/t", title: "교사 홈", desc: "교사 공지·일정·이번 달 생일 보기", icon: "home" });
   if (isAdmin(u)) out.push({ path: "/admin", title: "관리자 화면", desc: "학생·교사·출결 전체 관리", icon: "shield" });
   return out;
 }

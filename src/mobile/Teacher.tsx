@@ -135,7 +135,7 @@ function StaffHome() {
           <Icon name="right" size={20} />
         </button>
       )}
-      {!admin && <p className="empty">배정된 담당 반이 없습니다. 관리자에게 문의해 주세요.</p>}
+      {!admin && !u.roles.includes("head") && <p className="empty">배정된 담당 반이 없습니다. 관리자에게 문의해 주세요.</p>}
       <div className="row between">
         <h2 className="t-base b">교사 공지</h2>
         <Link to={admin && !inbox.length ? "/admin/messages" : "/t/messages"} className="t-xs c-primary">모두 보기</Link>
@@ -680,7 +680,8 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
   };
   const curGroup = currentTeacherGroup(u.id);
   const otherGroups = base === "/t" ? teacherGroups(u.id).filter((g) => g !== curGroup) : [];
-  const other = base === "/t" && u.roles.includes("head") ? "/h" : base === "/h" && d.assignments.some((a) => a.userId === u.id) ? "/t" : null;
+  const other = base === "/t" && u.roles.includes("head") ? "/h" : base === "/h" ? "/t" : null;
+  const hasClass = d.assignments.some((a) => a.userId === u.id);
   return (
     <Phone tabs={base === "/t" ? TEACHER_TABS : HEAD_TABS}>
       <AppBar title="내 정보" />
@@ -710,7 +711,7 @@ export function MyInfo({ base }: { base: "/t" | "/h" }) {
         )}
         <div className="card list">
           {other && (
-            <Link to={other} className="menu-row"><Icon name="refresh" /><span className="grow sb">{other === "/h" ? "부장교사 화면으로 전환" : "담당 반 화면으로 전환"}</span><Icon name="right" size={16} /></Link>
+            <Link to={other} className="menu-row"><Icon name="refresh" /><span className="grow sb">{other === "/h" ? "부장교사 화면으로 전환" : hasClass ? "담당 반 화면으로 전환" : "교사 홈으로 전환"}</span><Icon name="right" size={16} /></Link>
           )}
           {otherGroups.map((g) => (
             <button key={g} type="button" className="menu-row" onClick={() => { setTeacherGroup(g); toast(`${g}부 담당 반으로 이동했습니다.`); nav("/t", { replace: true }); }}>
