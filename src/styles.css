@@ -887,6 +887,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .theme-bg img { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; -webkit-mask-image: linear-gradient(transparent, #000 25%); mask-image: linear-gradient(transparent, #000 25%); }
 .entry-theme > .theme-bg img { bottom: calc(-1 * clamp(0px, 840px - 100dvh, 90px)); } /* 낮은 화면에서는 그림을 내려 버튼에 덜 가리게 */
 .panel.theme-set { display: flex; flex-direction: row; gap: 32px; align-items: flex-start; }
+.theme-apply { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid #f3d3a6; border-radius: 12px; background: #fff8ec; }
 .theme-info { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
 .theme-info dt { color: var(--muted); }
 .theme-info dd { margin: 0; }

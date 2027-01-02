@@ -51,9 +51,8 @@ export function useThemeBg(): ThemeBg | null {
 const isOwner = () => !!me()?.roles.includes("owner");
 const sizeText = (b: ThemeBg) => `${b.width}×${b.height} · ${kb(b.bytes)}`;
 
-/** 배경을 올리고 바로 적용한다. 문제가 있으면 오류 문구를 돌려준다 */
-export async function saveThemeBg(file: File): Promise<string | null> {
-  if (!isOwner()) return "배경이미지는 계정 총괄만 바꿀 수 있습니다.";
+/** 고른 파일을 미리보기용으로 준비한다 (아직 저장하지 않는다). 문제가 있으면 오류 문구를 돌려준다 */
+export async function prepareThemeBg(file: File): Promise<ThemeBg | string> {
   const fit = await fitImage(file);
   if (typeof fit === "string") return fit;
   const image = await blobToDataUrl(fit);
@@ -64,7 +63,13 @@ export async function saveThemeBg(file: File): Promise<string | null> {
     i.src = image;
   });
   if (!size?.w || !size.h) return "이미지를 읽지 못했습니다. JPG·PNG로 바꿔 올려 주세요.";
-  const row: ThemeBg = { image, width: size.w, height: size.h, bytes: fit.size, updatedAt: new Date().toISOString() };
+  return { image, width: size.w, height: size.h, bytes: fit.size, updatedAt: new Date().toISOString() };
+}
+
+/** 미리 본 배경을 실제로 적용한다. 문제가 있으면 오류 문구를 돌려준다 */
+export async function saveThemeBg(draft: ThemeBg): Promise<string | null> {
+  if (!isOwner()) return "배경이미지는 계정 총괄만 바꿀 수 있습니다.";
+  const row: ThemeBg = { ...draft, updatedAt: new Date().toISOString() };
   const err = await remote.saveThemeBg(row);
   if (err) return `배경이미지를 저장하지 못했습니다: ${err}`;
   const ok = publish(row);
