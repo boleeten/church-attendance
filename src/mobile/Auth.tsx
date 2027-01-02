@@ -1,4 +1,4 @@
-import newYearBg from "../assets/newyear-2027.jpg";
+import themeBg from "../assets/newyear-2027.jpg";
 import { useState } from "react";
 import { classLong, DEPT_TITLE, GRADES } from "../config/dept";
 import { useNavigate } from "react-router-dom";
@@ -149,6 +149,9 @@ export function ForcedPassword() {
   );
 }
 
+/** 화면 선택의 시즌 배경(2027 신년). false로 바꾸면 배경과 배치가 모두 원래 디자인으로 돌아간다 */
+const SHOW_THEME_BG = true;
+
 /** 들어갈 화면 선택 (교사 출결관리·관리자 화면 등 여러 화면을 쓰는 계정) */
 export function EntrySelect() {
   const nav = useNavigate();
@@ -159,9 +162,9 @@ export function EntrySelect() {
   const options = [...entryOptions(u)].sort((a, b) => Number(key(b) === last) - Number(key(a) === last));
   return (
     <Phone>
-      <div className="col g16 entry-newyear" style={{ backgroundImage: `url(${newYearBg})` }}>
-        <img src="/logo.png" alt="" width={56} height={56} style={{ borderRadius: "50%" }} />
-        <div className="col g8 entry-head">
+      <div className={`col g16 ${SHOW_THEME_BG ? "entry-theme" : ""}`} style={{ padding: "64px 24px 32px", flex: 1, ...(SHOW_THEME_BG ? { backgroundImage: `url(${themeBg})` } : {}) }}>
+        <div className="col g8" style={{ marginBottom: 8 }}>
+          <img src="/logo.png" alt="" width={56} height={56} style={{ borderRadius: "50%" }} />
           <h1 className="t-2xl b">{u.name}님, 어디로 들어갈까요?</h1>
           <p className="muted">사용할 화면을 선택해 주세요. 들어간 뒤에도 메뉴에서 다른 화면으로 바꿀 수 있습니다.</p>
         </div>
